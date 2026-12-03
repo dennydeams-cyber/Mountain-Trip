@@ -7,6 +7,7 @@ import {
 } from '../data/previewData';
 import {
   AdminCatalogRow,
+  AdminGuideRecord,
   AdminTripSummary,
   DepartureStatus,
   DifficultyLevel,
@@ -42,6 +43,8 @@ export interface TripInput {
   destinationId: string;
   routeName: string;
   guideId: string;
+  guideName?: string;
+  guideSlug?: string;
   description: string;
   difficulty: DifficultyLevel;
   tripType: TripType;
@@ -75,6 +78,16 @@ function getDeparturesForTrip(tripId: string): TripDeparture[] {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 }
 
+function slugifyGuideIdentifier(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 function buildTripSummary(
   trip: Trip,
   preferredMonth?: string
@@ -92,22 +105,18 @@ function buildTripSummary(
 
   if (!matchingDeparture) return null;
 
-  const guide = PREVIEW_GUIDES.find((g) => g.id === trip.guideId) ?? {
+  const previewGuide = PREVIEW_GUIDES.find((g) => g.id === trip.guideId);
+  const guide = {
     id: trip.guideId,
-    slug: trip.guideSlug,
-    name: 'Pemandu Terverifikasi',
-    roleTitle: 'Mountain Guide',
+    slug: previewGuide?.slug ?? trip.guideSlug,
+    name: trip.guideName ?? previewGuide?.name ?? 'Pemandu Terverifikasi',
+    roleTitle: previewGuide?.roleTitle ?? 'Mountain Guide',
   };
 
   return {
     trip,
     nextDeparture: matchingDeparture,
-    guide: {
-      id: guide.id,
-      slug: guide.slug,
-      name: guide.name,
-      roleTitle: guide.roleTitle,
-    },
+    guide,
   };
 }
 
@@ -289,7 +298,7 @@ export const tripService = {
         participants: booking.participants,
         statusLabel: booking.statusLabel,
         meetingPoint: trip?.meetingPoint ?? '-',
-        guideName: guide?.name ?? 'Pemandu Terverifikasi',
+        guideName: guide?.name ?? trip?.guideName ?? 'Pemandu Terverifikasi',
       };
     });
   },
@@ -305,20 +314,32 @@ export const tripService = {
         title: trip.title,
         region: trip.region,
         tripType: trip.tripType,
-        guideAssigned: guide ? guide.name : 'Belum Ditugaskan',
+        guideAssigned: guide?.name ?? trip.guideName ?? 'Belum Ditugaskan',
         nextDate: departure ? formatDepartureLabel(departure) : '-',
         visibilityState: trip.publicationStatus,
       };
     });
   },
 
-  async getAdminTrips(): Promise<AdminTripSummary[]> {
+  async getAdminTrips(
+    adminGuides: AdminGuideRecord[] = []
+  ): Promise<AdminTripSummary[]> {
     const destinations = previewStore.getDestinations();
     const bookings = previewStore.getBookings();
+    const adminGuideMap = new Map(
+      adminGuides.map((guide) => [guide.userId, guide])
+    );
 
     return previewStore.getTrips().map((trip) => {
       const destination = destinations.find((d) => d.id === trip.destinationId);
-      const guide = PREVIEW_GUIDES.find((g) => g.id === trip.guideId);
+      const adminGuide = adminGuideMap.get(trip.guideId);
+      const previewGuide = PREVIEW_GUIDES.find((g) => g.id === trip.guideId);
+      const resolvedGuideName =
+        adminGuide?.fullName ||
+        trip.guideName ||
+        previewGuide?.name ||
+        'Belum Ditugaskan';
+
       const departures = getDeparturesForTrip(trip.id);
       const activeDepartures = departures.filter(
         (d) => d.status !== 'cancelled' && d.status !== 'closed'
@@ -338,7 +359,7 @@ export const tripService = {
       return {
         trip,
         destinationName: destination?.name ?? trip.mountainName,
-        guideName: guide?.name ?? 'Belum Ditugaskan',
+        guideName: resolvedGuideName,
         startingPrice,
         nearestDeparture,
         departuresCount: departures.length,
@@ -365,10 +386,19 @@ export const tripService = {
       throw new Error('Destinasi yang dipilih tidak ditemukan.');
     }
 
-    const guide = PREVIEW_GUIDES.find((g) => g.id === input.guideId);
-    if (!guide) {
-      throw new Error('Pemandu yang dipilih tidak ditemukan.');
+    const cleanGuideId = input.guideId.trim();
+    if (!cleanGuideId) {
+      throw new Error('Pilih pemandu pemilik / penanggung jawab.');
     }
+
+    const previewGuide = PREVIEW_GUIDES.find((g) => g.id === cleanGuideId);
+    const resolvedGuideName =
+      input.guideName?.trim() || previewGuide?.name || 'Pemandu Terdaftar';
+    const resolvedGuideSlug =
+      input.guideSlug?.trim() ||
+      previewGuide?.slug ||
+      slugifyGuideIdentifier(resolvedGuideName) ||
+      cleanGuideId;
 
     const durationDays = Math.max(1, input.durationDays);
     const durationLabel =
@@ -397,8 +427,9 @@ export const tripService = {
         input.meetingPoint.trim() || `Basecamp ${destination.name}`,
       imageUrl: input.imageUrl.trim() || destination.imageUrl || HERO_MEDIA.imageUrl,
       imageAlt: `Foto rute ${input.title.trim()}`,
-      guideId: guide.id,
-      guideSlug: guide.slug,
+      guideId: cleanGuideId,
+      guideSlug: resolvedGuideSlug,
+      guideName: resolvedGuideName,
       featured: input.featured ?? true,
       highlights: [
         input.description.trim() || `Ekspedisi terkurasi di ${destination.name}.`,
@@ -424,7 +455,7 @@ export const tripService = {
             : `Pos Camp ${idx + 1}`,
         summary:
           input.description.trim() ||
-          `Agenda perjalanan hari ke-${idx + 1} bersama pemandu ${guide.name}.`,
+          `Agenda perjalanan hari ke-${idx + 1} bersama pemandu ${resolvedGuideName}.`,
       })),
     };
 
@@ -449,9 +480,28 @@ export const tripService = {
       ? previewStore.getDestinations().find((d) => d.id === input.destinationId)
       : previewStore.getDestinations().find((d) => d.id === existing.destinationId);
 
-    const guide = input.guideId
-      ? PREVIEW_GUIDES.find((g) => g.id === input.guideId)
-      : PREVIEW_GUIDES.find((g) => g.id === existing.guideId);
+    let nextGuideId = existing.guideId;
+    let nextGuideSlug = existing.guideSlug;
+    let nextGuideName = existing.guideName;
+
+    if (input.guideId !== undefined) {
+      const cleanGuideId = input.guideId.trim();
+      if (!cleanGuideId) {
+        throw new Error('Pilih pemandu pemilik / penanggung jawab.');
+      }
+
+      const previewGuide = PREVIEW_GUIDES.find((g) => g.id === cleanGuideId);
+      nextGuideId = cleanGuideId;
+      nextGuideName =
+        input.guideName?.trim() ||
+        previewGuide?.name ||
+        (cleanGuideId === existing.guideId ? existing.guideName : undefined);
+      nextGuideSlug =
+        input.guideSlug?.trim() ||
+        previewGuide?.slug ||
+        (nextGuideName ? slugifyGuideIdentifier(nextGuideName) : '') ||
+        (cleanGuideId === existing.guideId ? existing.guideSlug : cleanGuideId);
+    }
 
     const nextDurationDays = input.durationDays ?? existing.durationDays;
     const nextDurationLabel =
@@ -487,8 +537,9 @@ export const tripService = {
       included: input.included ?? existing.included,
       requiredGear: input.requiredGear ?? existing.requiredGear,
       imageUrl: input.imageUrl !== undefined ? input.imageUrl.trim() : existing.imageUrl,
-      guideId: guide?.id ?? existing.guideId,
-      guideSlug: guide?.slug ?? existing.guideSlug,
+      guideId: nextGuideId,
+      guideSlug: nextGuideSlug,
+      guideName: nextGuideName,
       publicationStatus: input.publicationStatus ?? existing.publicationStatus,
       rejectionNote:
         input.rejectionNote !== undefined

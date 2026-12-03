@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Calendar, Edit2, Plus, Trash2 } from 'lucide-react';
 import { TripInput, tripService } from '../../services/tripService';
 import {
+  AdminGuideRecord,
   AdminTripSummary,
   Destination,
-  Guide,
   Trip,
   TripPublicationStatus,
 } from '../../types';
@@ -17,7 +17,8 @@ import { TripFormModal } from './TripFormModal';
 interface TripManagementSectionProps {
   trips: AdminTripSummary[];
   destinations: Destination[];
-  guides: Guide[];
+  guides: AdminGuideRecord[];
+  guidesError?: string | null;
   onRefresh: () => Promise<void>;
   onNotify: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -34,6 +35,7 @@ export function TripManagementSection({
   trips,
   destinations,
   guides,
+  guidesError,
   onRefresh,
   onNotify,
 }: TripManagementSectionProps) {
@@ -367,8 +369,14 @@ export function TripManagementSection({
       <TripFormModal
         isOpen={tripFormOpen}
         editingTrip={editingTrip}
+        editingGuideName={
+          editingTrip
+            ? trips.find((item) => item.trip.id === editingTrip.id)?.guideName
+            : undefined
+        }
         destinations={destinations}
         guides={guides}
+        guidesError={guidesError}
         onClose={() => setTripFormOpen(false)}
         onSave={handleSaveTrip}
       />

@@ -3,9 +3,9 @@ import { X } from 'lucide-react';
 import { PRESET_MOUNTAIN_IMAGES } from '../../data/previewData';
 import { TripInput } from '../../services/tripService';
 import {
+  AdminGuideRecord,
   Destination,
   DifficultyLevel,
-  Guide,
   Trip,
   TripPublicationStatus,
   TripType,
@@ -14,10 +14,24 @@ import {
 interface TripFormModalProps {
   isOpen: boolean;
   editingTrip: Trip | null;
+  editingGuideName?: string;
   destinations: Destination[];
-  guides: Guide[];
+  guides: AdminGuideRecord[];
+  guidesError?: string | null;
   onClose: () => void;
   onSave: (input: TripInput, editingTripId?: string) => Promise<void>;
+}
+
+function formatGuideOptionLabel(guide: AdminGuideRecord): string {
+  const statusLabel =
+    guide.verificationStatus === 'verified'
+      ? 'Terverifikasi'
+      : guide.verificationStatus === 'rejected'
+        ? 'Ditolak'
+        : guide.verificationStatus === 'pending'
+          ? 'Pending'
+          : 'Profil Belum Lengkap';
+  return `${guide.fullName} — ${statusLabel}${guide.isActive ? '' : ' [Nonaktif]'}`;
 }
 
 function slugify(value: string): string {
@@ -43,8 +57,10 @@ const PUBLICATION_OPTIONS: Array<{
 export function TripFormModal({
   isOpen,
   editingTrip,
+  editingGuideName,
   destinations,
   guides,
+  guidesError,
   onClose,
   onSave,
 }: TripFormModalProps) {
@@ -93,9 +109,13 @@ export function TripFormModal({
       setTitle('');
       setSlug('');
       setSlugEditedManually(false);
+      const defaultGuide =
+        guides.find((g) => g.isActive && g.verificationStatus === 'verified') ??
+        guides.find((g) => g.isActive) ??
+        guides[0];
       setDestinationId(destinations[0]?.id ?? '');
       setRouteName('');
-      setGuideId(guides[0]?.id ?? '');
+      setGuideId(defaultGuide?.userId ?? '');
       setDescription('');
       setDifficulty('Menengah');
       setTripType('Open Trip');
@@ -157,12 +177,19 @@ export function TripFormModal({
       return;
     }
 
+    const selectedGuide = guides.find((g) => g.userId === guideId);
+
     const input: TripInput = {
       title,
       slug,
       destinationId,
       routeName,
       guideId,
+      guideName:
+        selectedGuide?.fullName ??
+        (editingTrip && guideId === editingTrip.guideId
+          ? editingGuideName || editingTrip.guideName
+          : undefined),
       description,
       difficulty,
       tripType,
@@ -323,12 +350,29 @@ export function TripFormModal({
                 onChange={(e) => setGuideId(e.target.value)}
                 className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28] focus:border-[#172C28] focus:outline-none"
               >
+                {guides.length === 0 &&
+                  !(editingTrip && editingTrip.guideId) && (
+                    <option value="">Belum ada pemandu terdaftar</option>
+                  )}
+                {editingTrip &&
+                  editingTrip.guideId &&
+                  !guides.some((g) => g.userId === editingTrip.guideId) && (
+                    <option value={editingTrip.guideId}>
+                      {editingGuideName ||
+                        editingTrip.guideName ||
+                        'Pemandu Sebelumnya'}{' '}
+                      (Data Pratinjau)
+                    </option>
+                  )}
                 {guides.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} ({g.baseRegion})
+                  <option key={g.userId} value={g.userId}>
+                    {formatGuideOptionLabel(g)}
                   </option>
                 ))}
               </select>
+              {guidesError && (
+                <p className="mt-1 text-[11px] text-red-900">{guidesError}</p>
+              )}
             </div>
 
             <div>

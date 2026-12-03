@@ -10,7 +10,7 @@ import {
 const PUBLIC_NAV_LINKS = [
   { to: '/trips', label: 'Explore Trips' },
   { to: '/destinations', label: 'Destinasi' },
-  { to: '/guides/bagas-prakoso', label: 'Pemandu' },
+  { to: '/guides', label: 'Pemandu' },
 ];
 
 export function Navbar() {

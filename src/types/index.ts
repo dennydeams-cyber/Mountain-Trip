@@ -66,6 +66,15 @@ export interface CreateGuideCertificateInput {
   file: File;
 }
 
+export interface PublicGuideRecord {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  experienceYears: number | null;
+  initials: string;
+}
+
 export interface AdminGuideRecord {
   userId: string;
   fullName: string;
@@ -170,6 +179,7 @@ export interface Trip {
   imageAlt: string;
   guideId: string;
   guideSlug: string;
+  guideName?: string;
   highlights: string[];
   included: string[];
   excluded: string[];

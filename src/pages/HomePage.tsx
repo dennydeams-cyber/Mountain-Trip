@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, ShieldCheck } from 'lucide-react';
 import { PublicLayout } from '../components/layout/PublicLayout';
@@ -12,9 +12,13 @@ import { TripCard } from '../components/trips/TripCard';
 import { GuideCard } from '../components/guides/GuideCard';
 import { PrivateTripModal } from '../components/trips/PrivateTripModal';
 import { destinationService } from '../services/destinationService';
-import { guideService } from '../services/guideService';
+import { guideService, GuideServiceError } from '../services/guideService';
 import { tripService } from '../services/tripService';
-import { Destination, Guide, TripWithSummary } from '../types';
+import {
+  Destination,
+  PublicGuideRecord,
+  TripWithSummary,
+} from '../types';
 
 interface HomeHighlights {
   heroMedia: { imageUrl: string; imageAlt: string };
@@ -26,10 +30,30 @@ export function HomePage() {
   const [privateModalOpen, setPrivateModalOpen] = useState(false);
   const [featuredTrips, setFeaturedTrips] = useState<TripWithSummary[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
-  const [guides, setGuides] = useState<Guide[]>([]);
+  const [guides, setGuides] = useState<PublicGuideRecord[]>([]);
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [isLoadingGuides, setIsLoadingGuides] = useState(true);
+  const [guidesError, setGuidesError] = useState<string | null>(null);
+
+  const loadPublicGuides = useCallback(async () => {
+    setIsLoadingGuides(true);
+    setGuidesError(null);
+    try {
+      const publicGuides = await guideService.listPublicVerifiedGuides();
+      setGuides(publicGuides.slice(0, 3));
+    } catch (err) {
+      setGuides([]);
+      setGuidesError(
+        err instanceof GuideServiceError || err instanceof Error
+          ? err.message
+          : 'Gagal memuat daftar pemandu terverifikasi.'
+      );
+    } finally {
+      setIsLoadingGuides(false);
+    }
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -38,18 +62,16 @@ export function HomePage() {
       setIsLoading(true);
       setLoadError(false);
       try {
-        const [tripsData, destinationsData, guidesData, highlightsData] =
+        const [tripsData, destinationsData, highlightsData] =
           await Promise.all([
             tripService.getFeaturedTrips(),
             destinationService.getDestinations(),
-            guideService.getFeaturedGuides(),
             tripService.getHomeHighlights(),
           ]);
 
         if (!isMounted) return;
         setFeaturedTrips(tripsData);
         setDestinations(destinationsData);
-        setGuides(guidesData);
         setHighlights(highlightsData);
       } catch {
         if (isMounted) setLoadError(true);
@@ -58,11 +80,12 @@ export function HomePage() {
       }
     }
 
-    loadHomeData();
+    void loadHomeData();
+    void loadPublicGuides();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadPublicGuides]);
 
   const photoDestinations = destinations.slice(0, 3);
   const contourDestinations = destinations.slice(3, 6);
@@ -282,7 +305,7 @@ export function HomePage() {
             description="Setiap keberangkatan dipimpin oleh pemandu gunung bersertifikat dengan pemahaman mendalam tentang jalur, cuaca mikro, dan pertolongan pertama alam bebas."
             action={
               <Link
-                to="/guides/bagas-prakoso"
+                to="/guides"
                 className="inline-flex items-center gap-2 text-sm font-semibold text-[#172C28] underline-offset-4 hover:underline whitespace-nowrap shrink-0"
               >
                 <span>Kenali para pemandu</span>
@@ -291,10 +314,36 @@ export function HomePage() {
             }
           />
 
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {guides.map((guide) => (
-              <GuideCard key={guide.id} guide={guide} />
-            ))}
+          <div className="mt-8">
+            {isLoadingGuides ? (
+              <CardGridSkeleton count={3} />
+            ) : guidesError ? (
+              <EmptyState
+                variant="error"
+                title="Gagal memuat daftar pemandu"
+                description={guidesError}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => void loadPublicGuides()}
+                    className="inline-flex h-10 items-center rounded-lg bg-[#172C28] px-4 text-xs font-semibold text-[#F5F3ED] hover:bg-[#223E39] cursor-pointer"
+                  >
+                    Coba Lagi
+                  </button>
+                }
+              />
+            ) : guides.length === 0 ? (
+              <EmptyState
+                title="Belum ada pemandu terverifikasi"
+                description="Pemandu gunung aktif yang telah diverifikasi akan muncul di bagian ini."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                {guides.slice(0, 3).map((guide) => (
+                  <GuideCard key={guide.id} guide={guide} />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-6 border-t border-[#172C28]/10 pt-6 text-xs text-[#343C39]">

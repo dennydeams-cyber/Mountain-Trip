@@ -8,6 +8,7 @@ import {
   GuideProfileRecord,
   GuideScheduleItem,
   GuideVerificationStatus,
+  PublicGuideRecord,
 } from '../types';
 
 export class GuideServiceError extends Error {
@@ -237,7 +238,71 @@ function normalizeAdminGuideRow(row: Record<string, unknown>): AdminGuideRecord 
   };
 }
 
+function extractInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'GP';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function normalizePublicGuideRow(row: Record<string, unknown>): PublicGuideRecord {
+  const fullName = String(row.full_name ?? '').trim() || 'Pemandu Terverifikasi';
+
+  const rawExp = row.experience_years;
+  let experienceYears: number | null = null;
+  if (typeof rawExp === 'number' && Number.isFinite(rawExp)) {
+    experienceYears = rawExp;
+  } else if (
+    rawExp !== null &&
+    rawExp !== undefined &&
+    String(rawExp).trim() !== '' &&
+    Number.isFinite(Number(rawExp))
+  ) {
+    experienceYears = Number(rawExp);
+  }
+
+  const rawBio =
+    row.bio !== null && row.bio !== undefined ? String(row.bio).trim() : '';
+  const rawAvatar =
+    row.avatar_url !== null && row.avatar_url !== undefined
+      ? String(row.avatar_url).trim()
+      : '';
+
+  return {
+    id: String(row.id ?? '').trim(),
+    fullName,
+    avatarUrl: rawAvatar || null,
+    bio: rawBio || null,
+    experienceYears,
+    initials: extractInitials(fullName),
+  };
+}
+
 export const guideService = {
+  // Supabase Public Verified Guides RPC (anon & authenticated, zero PII)
+  async listPublicVerifiedGuides(): Promise<PublicGuideRecord[]> {
+    const client = requireSupabase();
+
+    const { data, error } = await client.rpc('public_list_verified_guides');
+
+    if (error) {
+      throw new GuideServiceError(
+        error.message || 'Gagal memuat daftar pemandu terverifikasi.',
+        error.code
+      );
+    }
+
+    if (!Array.isArray(data)) {
+      return [];
+    }
+
+    return data
+      .map((row) =>
+        normalizePublicGuideRow((row ?? {}) as Record<string, unknown>)
+      )
+      .filter((guide) => Boolean(guide.id));
+  },
+
   // Supabase Guide Self-Service Profile & Certificates
   async getMyGuideProfile(): Promise<GuideProfileRecord | null> {
     const client = requireSupabase();

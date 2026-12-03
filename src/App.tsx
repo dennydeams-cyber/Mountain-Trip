@@ -40,6 +40,7 @@ export default function App() {
             <Route path="/trips" element={<ExploreTripsPage />} />
             <Route path="/trips/:slug" element={<TripDetailPage />} />
             <Route path="/destinations" element={<DestinationsPage />} />
+            <Route path="/guides" element={<GuideProfilePage />} />
             <Route path="/guides/:slug" element={<GuideProfilePage />} />
 
             <Route

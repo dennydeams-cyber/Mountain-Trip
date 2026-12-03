@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Layers, Map, RotateCcw, ShieldCheck, Users } from 'lucide-react';
 import {
   DashboardLayout,
@@ -18,7 +18,7 @@ import { destinationService } from '../../services/destinationService';
 import { guideService } from '../../services/guideService';
 import { previewStore } from '../../services/previewStore';
 import { tripService } from '../../services/tripService';
-import { AdminTripSummary, Destination, Guide } from '../../types';
+import { AdminGuideRecord, AdminTripSummary, Destination } from '../../types';
 
 export type AdminDashboardSection =
   | 'trips'
@@ -51,12 +51,17 @@ export function AdminDashboardPage({
 }: AdminDashboardPageProps) {
   const { profile, user } = useAuth();
   const isOwner = profile?.role === 'owner';
+  const canAccessAdminGuides =
+    Boolean(profile?.is_active) &&
+    (profile?.role === 'admin' || profile?.role === 'owner');
 
   const [activeSection, setActiveSection] = useState<string>(() =>
     initialSection === 'users' && !isOwner ? 'trips' : initialSection
   );
+  const prevSectionRef = useRef<string>(activeSection);
   const [adminTrips, setAdminTrips] = useState<AdminTripSummary[]>([]);
-  const [guides, setGuides] = useState<Guide[]>([]);
+  const [adminGuides, setAdminGuides] = useState<AdminGuideRecord[]>([]);
+  const [adminGuidesError, setAdminGuidesError] = useState<string | null>(null);
   const [adminGuidesCount, setAdminGuidesCount] = useState<number | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -99,28 +104,84 @@ export function AdminDashboardPage({
 
   const loadAdminData = useCallback(async () => {
     setLoadError(false);
+    setAdminGuidesError(null);
     try {
-      const [tripsData, guidesData, destinationsData, adminGuidesData] =
-        await Promise.all([
-          tripService.getAdminTrips(),
-          guideService.getGuides(),
-          destinationService.getDestinations('Semua', { activeOnly: false }),
-          guideService.listAdminGuides().catch(() => null),
-        ]);
+      const [destinationsData, adminGuidesResult] = await Promise.all([
+        destinationService.getDestinations('Semua', { activeOnly: false }),
+        canAccessAdminGuides
+          ? guideService
+              .listAdminGuides()
+              .then((data) => ({ data, error: null as string | null }))
+              .catch((err: unknown) => ({
+                data: null as AdminGuideRecord[] | null,
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : 'Gagal memuat daftar pemandu dari server.',
+              }))
+          : Promise.resolve({
+              data: null as AdminGuideRecord[] | null,
+              error:
+                'Hanya akun Admin atau Owner yang aktif yang dapat mengakses daftar pemandu.',
+            }),
+      ]);
+
+      const resolvedGuides = adminGuidesResult.data ?? [];
+      const tripsData = await tripService.getAdminTrips(resolvedGuides);
+
       setAdminTrips(tripsData);
-      setGuides(guidesData);
       setDestinations(destinationsData);
-      setAdminGuidesCount(adminGuidesData ? adminGuidesData.length : null);
+      setAdminGuides(resolvedGuides);
+      setAdminGuidesError(adminGuidesResult.error);
+      setAdminGuidesCount(
+        adminGuidesResult.data !== null ? adminGuidesResult.data.length : null
+      );
     } catch {
       setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canAccessAdminGuides]);
 
   useEffect(() => {
-    loadAdminData();
+    void loadAdminData();
   }, [loadAdminData]);
+
+  useEffect(() => {
+    const previousSection = prevSectionRef.current;
+    prevSectionRef.current = activeSection;
+
+    if (
+      activeSection !== 'trips' ||
+      previousSection === 'trips' ||
+      isLoading ||
+      !canAccessAdminGuides
+    ) {
+      return;
+    }
+
+    let isMounted = true;
+
+    async function refreshGuidesForTrips() {
+      try {
+        const latestGuides = await guideService.listAdminGuides();
+        if (!isMounted) return;
+        const latestTrips = await tripService.getAdminTrips(latestGuides);
+        if (!isMounted) return;
+        setAdminGuides(latestGuides);
+        setAdminGuidesError(null);
+        setAdminGuidesCount(latestGuides.length);
+        setAdminTrips(latestTrips);
+      } catch {
+        // Pertahankan daftar pemandu yang sudah dimuat jika refresh latar belakang gagal.
+      }
+    }
+
+    void refreshGuidesForTrips();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeSection, isLoading, canAccessAdminGuides]);
 
   async function handleResetPreviewData() {
     previewStore.resetAll();
@@ -173,7 +234,8 @@ export function AdminDashboardPage({
             <TripManagementSection
               trips={adminTrips}
               destinations={destinations}
-              guides={guides}
+              guides={adminGuides}
+              guidesError={adminGuidesError}
               onRefresh={loadAdminData}
               onNotify={notify}
             />

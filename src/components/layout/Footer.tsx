@@ -54,7 +54,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  to="/guides/bagas-prakoso"
+                  to="/guides"
                   className="transition-colors hover:text-[#F5F3ED]"
                 >
                   Profil Pemandu
