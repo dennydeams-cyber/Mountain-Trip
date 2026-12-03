@@ -35,6 +35,37 @@ export interface AuthProfile {
 
 export type GuideVerificationStatus = 'pending' | 'verified' | 'rejected';
 
+export interface GuideProfileRecord {
+  id: string;
+  bio: string | null;
+  experienceYears: number | null;
+  verificationStatus: GuideVerificationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GuideCertificateRecord {
+  id: string;
+  certificateName: string;
+  certificateNumber: string | null;
+  issuingOrganization: string | null;
+  issuedAt: string | null;
+  expiresAt: string | null;
+  storagePath: string;
+  fileName: string;
+  verificationStatus: GuideVerificationStatus;
+  createdAt: string;
+}
+
+export interface CreateGuideCertificateInput {
+  certificateName: string;
+  certificateNumber?: string;
+  issuingOrganization?: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  file: File;
+}
+
 export interface AdminGuideRecord {
   userId: string;
   fullName: string;

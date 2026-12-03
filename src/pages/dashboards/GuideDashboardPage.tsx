@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Calendar, ClipboardList, Users } from 'lucide-react';
+import { Award, Calendar, ClipboardList, User, Users } from 'lucide-react';
 import {
   DashboardLayout,
   DashboardNavItem,
 } from '../../components/layout/DashboardLayout';
+import { GuideCertificatesSection } from '../../components/guide/GuideCertificatesSection';
+import { GuideProfileSection } from '../../components/guide/GuideProfileSection';
 import { DashboardTableSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
+import { Toast, ToastMessage } from '../../components/ui/Toast';
 import { useAuth } from '../../hooks/useAuth';
 import { getRoleDisplayLabel } from '../../services/authService';
 import { guideService } from '../../services/guideService';
@@ -16,7 +19,8 @@ const GUIDE_NAV: DashboardNavItem[] = [
   { id: 'schedules', label: 'Jadwal Memimpin', icon: <Calendar className="h-4 w-4" /> },
   { id: 'roster', label: 'Daftar Peserta', icon: <Users className="h-4 w-4" /> },
   { id: 'readiness', label: 'Kesiapan Jalur', icon: <ClipboardList className="h-4 w-4" /> },
-  { id: 'credentials', label: 'Sertifikasi APGI', icon: <Award className="h-4 w-4" /> },
+  { id: 'profile', label: 'Profil Pemandu', icon: <User className="h-4 w-4" /> },
+  { id: 'certificates', label: 'Sertifikat', icon: <Award className="h-4 w-4" /> },
 ];
 
 export function GuideDashboardPage() {
@@ -26,6 +30,18 @@ export function GuideDashboardPage() {
   const [schedules, setSchedules] = useState<GuideScheduleItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const notify = useCallback(
+    (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+      setToast({
+        id: String(Date.now()),
+        type,
+        message,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -65,7 +81,11 @@ export function GuideDashboardPage() {
       onSelectSection={setActiveSection}
       navItems={GUIDE_NAV}
     >
-      {isLoading ? (
+      {activeSection === 'profile' ? (
+        <GuideProfileSection onNotify={notify} />
+      ) : activeSection === 'certificates' ? (
+        <GuideCertificatesSection onNotify={notify} />
+      ) : isLoading ? (
         <DashboardTableSkeleton />
       ) : loadError ? (
         <EmptyState
@@ -176,28 +196,10 @@ export function GuideDashboardPage() {
               </div>
             </div>
           )}
-
-          {activeSection === 'credentials' && (
-            <div className="space-y-4">
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#172C28]">
-                Sertifikasi &amp; Lisensi Pemandu
-              </h1>
-              <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-6">
-                <ul className="space-y-2.5 text-sm text-[#172C28]">
-                  {(activeGuide?.certifications ?? []).map((cert) => (
-                    <li
-                      key={cert}
-                      className="border-b border-[#172C28]/8 pb-2.5 last:border-b-0 last:pb-0"
-                    >
-                      {cert}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
         </>
       )}
+
+      <Toast toast={toast} onClose={() => setToast(null)} />
     </DashboardLayout>
   );
 }
