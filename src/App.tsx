@@ -83,6 +83,14 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/dashboard/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['owner']}>
+                  <AdminDashboardPage initialSection="users" />
+                </ProtectedRoute>
+              }
+            />
 
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

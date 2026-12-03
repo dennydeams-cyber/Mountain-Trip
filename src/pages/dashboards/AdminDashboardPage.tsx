@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Compass, Layers, Map, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Compass, Layers, Map, RotateCcw, ShieldCheck, Users } from 'lucide-react';
 import {
   DashboardLayout,
   DashboardNavItem,
 } from '../../components/layout/DashboardLayout';
+import { RoleGuard } from '../../components/auth/RoleGuard';
 import { DashboardTableSkeleton } from '../../components/ui/LoadingSkeleton';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Toast, ToastMessage } from '../../components/ui/Toast';
 import { TripManagementSection } from '../../components/admin/TripManagementSection';
 import { DestinationManagementSection } from '../../components/admin/DestinationManagementSection';
+import { UserManagementSection } from '../../components/admin/UserManagementSection';
 import { useAuth } from '../../hooks/useAuth';
 import { getRoleDisplayLabel } from '../../services/authService';
 import { destinationService } from '../../services/destinationService';
@@ -18,7 +20,18 @@ import { previewStore } from '../../services/previewStore';
 import { tripService } from '../../services/tripService';
 import { AdminTripSummary, Destination, Guide } from '../../types';
 
-const ADMIN_NAV: DashboardNavItem[] = [
+export type AdminDashboardSection =
+  | 'trips'
+  | 'destinations'
+  | 'guides'
+  | 'users'
+  | 'operations';
+
+interface AdminDashboardPageProps {
+  initialSection?: AdminDashboardSection;
+}
+
+const BASE_ADMIN_NAV: DashboardNavItem[] = [
   { id: 'trips', label: 'Manajemen Trip', icon: <Layers className="h-4 w-4" /> },
   {
     id: 'destinations',
@@ -33,15 +46,44 @@ const ADMIN_NAV: DashboardNavItem[] = [
   },
 ];
 
-export function AdminDashboardPage() {
+export function AdminDashboardPage({
+  initialSection = 'trips',
+}: AdminDashboardPageProps) {
   const { profile, user } = useAuth();
-  const [activeSection, setActiveSection] = useState('trips');
+  const isOwner = profile?.role === 'owner';
+
+  const [activeSection, setActiveSection] = useState<string>(() =>
+    initialSection === 'users' && !isOwner ? 'trips' : initialSection
+  );
   const [adminTrips, setAdminTrips] = useState<AdminTripSummary[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const navItems = useMemo<DashboardNavItem[]>(() => {
+    if (!isOwner) return BASE_ADMIN_NAV;
+    return [
+      BASE_ADMIN_NAV[0],
+      BASE_ADMIN_NAV[1],
+      BASE_ADMIN_NAV[2],
+      {
+        id: 'users',
+        label: 'Manajemen Pengguna',
+        icon: <Users className="h-4 w-4" />,
+      },
+      BASE_ADMIN_NAV[3],
+    ];
+  }, [isOwner]);
+
+  useEffect(() => {
+    if (initialSection === 'users') {
+      setActiveSection(isOwner ? 'users' : 'trips');
+    } else {
+      setActiveSection(initialSection);
+    }
+  }, [initialSection, isOwner]);
 
   const notify = useCallback(
     (message: string, type: 'success' | 'error' | 'info' = 'success') => {
@@ -88,7 +130,7 @@ export function AdminDashboardPage() {
       userName={profile?.full_name ?? user?.email ?? 'Operasional MOUNTAIN TRIP'}
       activeSection={activeSection}
       onSelectSection={setActiveSection}
-      navItems={ADMIN_NAV}
+      navItems={navItems}
     >
       {isLoading ? (
         <DashboardTableSkeleton />
@@ -172,6 +214,21 @@ export function AdminDashboardPage() {
                 </div>
               </div>
             </div>
+          )}
+
+          {activeSection === 'users' && (
+            <RoleGuard
+              allowedRoles={['owner']}
+              fallback={
+                <EmptyState
+                  variant="error"
+                  title="Akses Terbatas"
+                  description="Menu Manajemen Pengguna hanya dapat diakses oleh akun dengan peran Owner."
+                />
+              }
+            >
+              <UserManagementSection />
+            </RoleGuard>
           )}
 
           {activeSection === 'operations' && (

@@ -33,6 +33,16 @@ export interface AuthProfile {
   is_active: boolean;
 }
 
+export interface OwnerUserRecord {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+}
+
 export interface UserProfile {
   id: string;
   fullName: string;

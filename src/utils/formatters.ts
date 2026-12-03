@@ -49,3 +49,17 @@ export function formatDateRangeID(startDate: string, endDate: string): string {
 
   return `${formatDateID(startDate)} – ${formatDateID(endDate)}`;
 }
+
+export function formatJoinedDateID(timestamp: string): string {
+  if (!timestamp) return '-';
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime())) {
+    return timestamp;
+  }
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
+}
+
