@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Compass, Layers, Map, RotateCcw, ShieldCheck, Users } from 'lucide-react';
 import {
   DashboardLayout,
@@ -11,6 +10,7 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { Toast, ToastMessage } from '../../components/ui/Toast';
 import { TripManagementSection } from '../../components/admin/TripManagementSection';
 import { DestinationManagementSection } from '../../components/admin/DestinationManagementSection';
+import { GuideVerificationSection } from '../../components/admin/GuideVerificationSection';
 import { UserManagementSection } from '../../components/admin/UserManagementSection';
 import { useAuth } from '../../hooks/useAuth';
 import { getRoleDisplayLabel } from '../../services/authService';
@@ -57,6 +57,7 @@ export function AdminDashboardPage({
   );
   const [adminTrips, setAdminTrips] = useState<AdminTripSummary[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
+  const [adminGuidesCount, setAdminGuidesCount] = useState<number | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -99,14 +100,17 @@ export function AdminDashboardPage({
   const loadAdminData = useCallback(async () => {
     setLoadError(false);
     try {
-      const [tripsData, guidesData, destinationsData] = await Promise.all([
-        tripService.getAdminTrips(),
-        guideService.getGuides(),
-        destinationService.getDestinations('Semua', { activeOnly: false }),
-      ]);
+      const [tripsData, guidesData, destinationsData, adminGuidesData] =
+        await Promise.all([
+          tripService.getAdminTrips(),
+          guideService.getGuides(),
+          destinationService.getDestinations('Semua', { activeOnly: false }),
+          guideService.listAdminGuides().catch(() => null),
+        ]);
       setAdminTrips(tripsData);
       setGuides(guidesData);
       setDestinations(destinationsData);
+      setAdminGuidesCount(adminGuidesData ? adminGuidesData.length : null);
     } catch {
       setLoadError(true);
     } finally {
@@ -160,7 +164,7 @@ export function AdminDashboardPage({
             <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
               <p className="text-xs text-[#343C39]">Pemandu Terdaftar</p>
               <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[#172C28]">
-                {guides.length}
+                {adminGuidesCount !== null ? adminGuidesCount : '-'}
               </p>
             </div>
           </div>
@@ -184,36 +188,10 @@ export function AdminDashboardPage({
           )}
 
           {activeSection === 'guides' && (
-            <div className="space-y-4">
-              <h1 className="font-display text-2xl font-bold tracking-tight text-[#172C28]">
-                Direktori &amp; Verifikasi Pemandu
-              </h1>
-              <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
-                <div className="divide-y divide-[#172C28]/10">
-                  {guides.map((guide) => (
-                    <div
-                      key={guide.id}
-                      className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
-                    >
-                      <div>
-                        <p className="font-display text-sm font-bold text-[#172C28]">
-                          {guide.name}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#343C39]">
-                          {guide.roleTitle} · {guide.baseRegion}
-                        </p>
-                      </div>
-                      <Link
-                        to={`/guides/${guide.slug}`}
-                        className="inline-flex h-9 items-center rounded-lg border border-[#172C28]/20 px-3.5 text-xs font-semibold text-[#172C28] hover:bg-[#172C28]/5 whitespace-nowrap shrink-0"
-                      >
-                        Tinjau Profil
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
+            <GuideVerificationSection
+              onNotify={notify}
+              onCountChange={setAdminGuidesCount}
+            />
           )}
 
           {activeSection === 'users' && (

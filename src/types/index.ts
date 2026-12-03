@@ -33,6 +33,21 @@ export interface AuthProfile {
   is_active: boolean;
 }
 
+export type GuideVerificationStatus = 'pending' | 'verified' | 'rejected';
+
+export interface AdminGuideRecord {
+  userId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isActive: boolean;
+  bio: string | null;
+  experienceYears: number | null;
+  verificationStatus: GuideVerificationStatus | null;
+  hasGuideProfile: boolean;
+  createdAt: string;
+}
+
 export interface OwnerUserRecord {
   id: string;
   fullName: string;
