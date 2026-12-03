@@ -84,6 +84,20 @@ export function getRoleDisplayLabel(role: UserRole): string {
   }
 }
 
+export function getEmailRedirectUrl(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const rawBase =
+    typeof import.meta.env !== 'undefined' &&
+    typeof import.meta.env.BASE_URL === 'string'
+      ? import.meta.env.BASE_URL
+      : '/';
+  const normalizedBase = rawBase.startsWith('/') ? rawBase : `/${rawBase}`;
+  const withTrailingSlash = normalizedBase.endsWith('/')
+    ? normalizedBase
+    : `${normalizedBase}/`;
+  return new URL(withTrailingSlash, window.location.origin).toString();
+}
+
 export const authService = {
   async signIn(email: string, password: string): Promise<AuthSignInResult> {
     const client = ensureSupabaseClient();
@@ -152,10 +166,12 @@ export const authService = {
     }
 
     // Role is NEVER sent from the frontend; database trigger handle_new_user() assigns 'customer'.
+    const emailRedirectTo = getEmailRedirectUrl();
     const { data, error } = await client.auth.signUp({
       email: normalizedEmail,
       password,
       options: {
+        emailRedirectTo,
         data: {
           full_name: cleanFullName,
           phone: cleanPhone,
