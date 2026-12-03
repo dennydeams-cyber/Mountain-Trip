@@ -227,7 +227,7 @@ export function AdminDashboardPage({
                 />
               }
             >
-              <UserManagementSection />
+              <UserManagementSection onNotify={notify} />
             </RoleGuard>
           )}
 
