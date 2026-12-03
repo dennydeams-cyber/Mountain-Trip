@@ -9,6 +9,16 @@ interface SafeImageProps {
   priority?: boolean;
 }
 
+function resolveImageSrc(src: string): string {
+  // Preview data stores these assets as root-relative paths. Prefix Vite's
+  // configured base so they also resolve when deployed under /Mountain-Trip/.
+  if (src.startsWith('/src/assets/images/')) {
+    return `${import.meta.env.BASE_URL}${src.slice(1)}`;
+  }
+
+  return src;
+}
+
 export function SafeImage({
   src,
   alt,
@@ -17,8 +27,9 @@ export function SafeImage({
   priority = false,
 }: SafeImageProps) {
   const [hasError, setHasError] = useState(false);
+  const resolvedSrc = src ? resolveImageSrc(src) : undefined;
 
-  if (!src || hasError) {
+  if (!resolvedSrc || hasError) {
     return (
       <div
         role="img"
@@ -64,7 +75,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       loading={priority ? 'eager' : 'lazy'}
