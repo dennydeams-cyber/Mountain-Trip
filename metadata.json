@@ -1,0 +1,6 @@
+{
+  "name": "MOUNTAIN TRIP",
+  "description": "Platform booking pendakian gunung dan ekspedisi terkurasi bersama pemandu profesional terverifikasi di Indonesia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
