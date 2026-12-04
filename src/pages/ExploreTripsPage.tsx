@@ -3,28 +3,40 @@ import { useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { PublicLayout } from '../components/layout/PublicLayout';
 import { SectionHeader } from '../components/ui/SectionHeader';
-import { PreviewNoticeBanner } from '../components/ui/PreviewNoticeBanner';
 import { CardGridSkeleton } from '../components/ui/LoadingSkeleton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { TripSearchBar } from '../components/trips/TripSearchBar';
 import { TripCard } from '../components/trips/TripCard';
 import { destinationService } from '../services/destinationService';
-import { tripService, TripSortOption } from '../services/tripService';
-import { Destination, DifficultyLevel, TripType, TripWithSummary } from '../types';
+import {
+  ROUTE_DIFFICULTY_OPTIONS,
+} from '../services/routeService';
+import {
+  TRIP_TYPE_OPTIONS,
+  TripSortOption,
+  normalizeTripType,
+  tripService,
+} from '../services/tripService';
+import { Destination, RouteDifficulty, TripType, TripWithSummary } from '../types';
 
-const TYPE_TABS: Array<'Semua' | TripType> = [
-  'Semua',
-  'Open Trip',
-  'Private Trip',
-  'Expedition',
+const TYPE_TABS: Array<{ value: 'Semua' | TripType; label: string }> = [
+  { value: 'Semua', label: 'Semua' },
+  ...TRIP_TYPE_OPTIONS,
 ];
 
-const DIFFICULTY_FILTERS: Array<'Semua' | DifficultyLevel> = [
-  'Semua',
-  'Pemula',
-  'Menengah',
-  'Teknis',
+const DIFFICULTY_FILTERS: Array<{ value: 'Semua' | RouteDifficulty; label: string }> = [
+  { value: 'Semua', label: 'Semua Level' },
+  ...ROUTE_DIFFICULTY_OPTIONS.map((opt) => ({
+    value: opt.value,
+    label: opt.label.split(' (')[0],
+  })),
 ];
+
+function parseInitialTripTypeParam(raw: string): 'Semua' | TripType {
+  if (!raw.trim()) return 'Semua';
+  const normalized = normalizeTripType(raw);
+  return normalized;
+}
 
 export function ExploreTripsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,10 +47,10 @@ export function ExploreTripsPage() {
 
   const [destination, setDestination] = useState(initialDestination);
   const [month, setMonth] = useState(initialMonth);
-  const [tripType, setTripType] = useState<'Semua' | TripType>(
-    TYPE_TABS.includes(initialType as TripType) ? (initialType as TripType) : 'Semua'
+  const [tripType, setTripType] = useState<'Semua' | TripType>(() =>
+    parseInitialTripTypeParam(initialType)
   );
-  const [difficulty, setDifficulty] = useState<'Semua' | DifficultyLevel>('Semua');
+  const [difficulty, setDifficulty] = useState<'Semua' | RouteDifficulty>('Semua');
   const [sortBy, setSortBy] = useState<TripSortOption>('featured');
 
   const [trips, setTrips] = useState<TripWithSummary[]>([]);
@@ -70,7 +82,7 @@ export function ExploreTripsPage() {
   }, [destination, month, tripType, difficulty, sortBy]);
 
   useEffect(() => {
-    fetchTrips();
+    void fetchTrips();
   }, [fetchTrips]);
 
   function syncUrlParams(nextDest: string, nextMonth: string, nextType: string) {
@@ -88,8 +100,8 @@ export function ExploreTripsPage() {
   }) {
     setDestination(filters.destination);
     setMonth(filters.month);
-    const resolvedType = TYPE_TABS.includes(filters.type as TripType)
-      ? (filters.type as TripType)
+    const resolvedType: 'Semua' | TripType = filters.type
+      ? normalizeTripType(filters.type)
       : 'Semua';
     setTripType(resolvedType);
     syncUrlParams(filters.destination, filters.month, resolvedType);
@@ -116,12 +128,8 @@ export function ExploreTripsPage() {
           <SectionHeader
             kicker="Katalog Jadwal Pendakian"
             title="Explore Trips"
-            description="Filter rencana pendakian berdasarkan destinasi gunung, bulan keberangkatan, tipe perjalanan, serta tingkat kesulitan medan."
+            description="Filter rencana pendakian berdasarkan destinasi gunung, bulan keberangkatan, tipe perjalanan, serta tingkat kesulitan rute."
           />
-
-          <div className="mt-6">
-            <PreviewNoticeBanner compact />
-          </div>
 
           <div className="mt-6">
             <TripSearchBar
@@ -148,16 +156,16 @@ export function ExploreTripsPage() {
             >
               {TYPE_TABS.map((tab) => (
                 <button
-                  key={tab}
+                  key={tab.value}
                   type="button"
-                  onClick={() => handleTypeTab(tab)}
+                  onClick={() => handleTypeTab(tab.value)}
                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    tripType === tab
+                    tripType === tab.value
                       ? 'bg-[#172C28] text-[#F5F3ED]'
                       : 'text-[#343C39] hover:text-[#172C28]'
                   }`}
                 >
-                  {tab}
+                  {tab.label}
                 </button>
               ))}
             </div>
@@ -169,16 +177,16 @@ export function ExploreTripsPage() {
             >
               {DIFFICULTY_FILTERS.map((level) => (
                 <button
-                  key={level}
+                  key={level.value}
                   type="button"
-                  onClick={() => setDifficulty(level)}
+                  onClick={() => setDifficulty(level.value)}
                   className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    difficulty === level
+                    difficulty === level.value
                       ? 'bg-[#D9A86C] font-semibold text-[#172C28]'
                       : 'text-[#343C39] hover:text-[#172C28]'
                   }`}
                 >
-                  {level === 'Semua' ? 'Semua Level' : level}
+                  {level.label}
                 </button>
               ))}
             </div>
@@ -211,11 +219,11 @@ export function ExploreTripsPage() {
             <EmptyState
               variant="error"
               title="Gagal memuat katalog trip"
-              description="Terjadi kendala saat mengambil daftar jadwal pendakian."
+              description="Terjadi kendala saat mengambil daftar paket pendakian dari Supabase."
               action={
                 <button
                   type="button"
-                  onClick={fetchTrips}
+                  onClick={() => void fetchTrips()}
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172C28] px-5 text-xs font-semibold text-[#F5F3ED] hover:bg-[#223E39] cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -225,8 +233,8 @@ export function ExploreTripsPage() {
             />
           ) : trips.length === 0 ? (
             <EmptyState
-              title="Tidak ada jadwal yang cocok dengan filter saat ini"
-              description="Ubah pilihan gunung, bulan keberangkatan, atau reset seluruh filter untuk melihat katalog pratinjau yang tersedia."
+              title="Tidak ada paket trip yang cocok dengan filter saat ini"
+              description="Ubah pilihan gunung, bulan keberangkatan, atau reset seluruh filter untuk melihat katalog trip terpublikasi."
               action={
                 <button
                   type="button"
@@ -240,12 +248,13 @@ export function ExploreTripsPage() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {trips.map(({ trip, nextDeparture, guide }) => (
+              {trips.map(({ trip, nextDeparture, leadGuide, guides }) => (
                 <TripCard
                   key={trip.id}
                   trip={trip}
                   nextDeparture={nextDeparture}
-                  guideName={guide.name}
+                  guideName={leadGuide?.fullName ?? 'Pemandu Terdaftar'}
+                  coGuideCount={Math.max(0, guides.length - 1)}
                 />
               ))}
             </div>

@@ -172,7 +172,7 @@ export function HomePage() {
       {/* 4. Featured Trips */}
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <SectionHeader
-          kicker="Keberangkatan Pilihan · Data Pratinjau"
+          kicker="Keberangkatan Pilihan"
           title="Jadwal Pendakian Terkurasi"
           description="Rute-rute unggulan dengan rasio pemandu terjaga, perizinan taman nasional resmi, dan perlengkapan camp berstandar ekspedisi."
           action={
@@ -193,16 +193,22 @@ export function HomePage() {
             <EmptyState
               variant="error"
               title="Gagal memuat jadwal pilihan"
-              description="Terjadi kendala saat mengambil data jadwal pendakian."
+              description="Terjadi kendala saat mengambil data paket pendakian dari Supabase."
+            />
+          ) : featuredTrips.length === 0 ? (
+            <EmptyState
+              title="Belum ada trip terpublikasi"
+              description="Paket pendakian yang telah dipublikasikan admin akan tampil di bagian ini."
             />
           ) : (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {featuredTrips.map(({ trip, nextDeparture, guide }) => (
+              {featuredTrips.map(({ trip, nextDeparture, leadGuide, guides: tripGuides }) => (
                 <TripCard
                   key={trip.id}
                   trip={trip}
                   nextDeparture={nextDeparture}
-                  guideName={guide.name}
+                  guideName={leadGuide?.fullName ?? 'Pemandu Terdaftar'}
+                  coGuideCount={Math.max(0, tripGuides.length - 1)}
                 />
               ))}
             </div>

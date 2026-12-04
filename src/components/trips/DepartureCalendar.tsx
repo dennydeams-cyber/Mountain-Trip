@@ -57,7 +57,7 @@ export function isDepartureBookable(
   todayISO: string = getTodayISO()
 ): boolean {
   if (dep.status !== 'open' && dep.status !== 'flexible') return false;
-  if (dep.availableSlots <= 0) return false;
+  if (dep.availableSlots !== null && dep.availableSlots <= 0) return false;
   if (dep.bookingDeadline < todayISO) return false;
   return true;
 }
@@ -72,7 +72,10 @@ export function getDepartureStatusInfo(
   if (dep.status === 'closed') {
     return { label: 'Ditutup', isBookable: false };
   }
-  if (dep.status === 'full' || dep.availableSlots <= 0) {
+  if (
+    dep.status === 'full' ||
+    (dep.availableSlots !== null && dep.availableSlots <= 0)
+  ) {
     return { label: 'Penuh', isBookable: false };
   }
   if (dep.bookingDeadline < todayISO) {
@@ -177,7 +180,13 @@ export function DepartureCalendar({
     const list = departuresByDate.get(dateISO);
     if (!list || list.length === 0) return 'none';
     if (list.some((d) => isDepartureBookable(d, todayISO))) return 'available';
-    if (list.some((d) => d.status === 'full' || d.availableSlots <= 0)) {
+    if (
+      list.some(
+        (d) =>
+          d.status === 'full' ||
+          (d.availableSlots !== null && d.availableSlots <= 0)
+      )
+    ) {
       return 'full';
     }
     if (list.some((d) => d.bookingDeadline < todayISO)) return 'expired';
@@ -389,8 +398,10 @@ export function DepartureCalendar({
                           isCurrent ? 'text-[#D9A86C]' : 'text-[#343C39]'
                         }`}
                       >
-                        {formatRupiah(dep.pricePerPerson)} · {dep.availableSlots} slot
-                        tersisa
+                        {formatRupiah(dep.pricePerPerson)} ·{' '}
+                        {dep.availableSlots !== null
+                          ? `${dep.availableSlots} slot tersisa`
+                          : `Maks ${dep.maxParticipants} peserta`}
                       </p>
                     </button>
                   );
@@ -447,7 +458,9 @@ export function DepartureCalendar({
                   <div>
                     <dt className="text-[#343C39]">Slot Tersisa</dt>
                     <dd className="mt-0.5 font-semibold tabular-nums text-[#172C28]">
-                      {selectedDeparture.availableSlots} slot
+                      {selectedDeparture.availableSlots !== null
+                        ? `${selectedDeparture.availableSlots} slot`
+                        : `Kuota maks ${selectedDeparture.maxParticipants} peserta`}
                     </dd>
                   </div>
                   <div>

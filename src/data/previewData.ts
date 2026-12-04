@@ -2,7 +2,7 @@ import {
   Guide,
   GuideScheduleItem,
   PreviewDestination,
-  Trip,
+  PreviewTrip,
   TripDeparture,
   UserProfile,
 } from '../types';
@@ -272,7 +272,7 @@ export const PREVIEW_DESTINATIONS: PreviewDestination[] = [
   },
 ];
 
-export const PREVIEW_TRIPS: Trip[] = [
+export const PREVIEW_TRIPS: PreviewTrip[] = [
   {
     id: 't-01',
     slug: 'rinjani-sembalun-torean-3d2n',

@@ -22,7 +22,6 @@ import {
   AdminGuideRecord,
   AdminTripSummary,
   Destination,
-  PreviewDestination,
 } from '../../types';
 
 export type AdminDashboardSection =
@@ -65,14 +64,12 @@ export function AdminDashboardPage({
   );
   const prevSectionRef = useRef<string>(activeSection);
   const [adminTrips, setAdminTrips] = useState<AdminTripSummary[]>([]);
+  const [adminTripsError, setAdminTripsError] = useState<string | null>(null);
   const [adminGuides, setAdminGuides] = useState<AdminGuideRecord[]>([]);
   const [adminGuidesError, setAdminGuidesError] = useState<string | null>(null);
   const [adminGuidesCount, setAdminGuidesCount] = useState<number | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [destinationsError, setDestinationsError] = useState<string | null>(null);
-  const [previewDestinations, setPreviewDestinations] = useState<PreviewDestination[]>(
-    () => previewStore.getDestinations()
-  );
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -113,6 +110,7 @@ export function AdminDashboardPage({
 
   const loadAdminData = useCallback(async () => {
     setLoadError(false);
+    setAdminTripsError(null);
     setAdminGuidesError(null);
     setDestinationsError(null);
     try {
@@ -146,12 +144,21 @@ export function AdminDashboardPage({
       ]);
 
       const resolvedGuides = adminGuidesResult.data ?? [];
-      const tripsData = await tripService.getAdminTrips(resolvedGuides);
+      const tripsResult = await tripService
+        .getAdminTrips(resolvedGuides)
+        .then((data) => ({ data, error: null as string | null }))
+        .catch((err: unknown) => ({
+          data: [] as AdminTripSummary[],
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Gagal memuat daftar trip dari Supabase.',
+        }));
 
-      setAdminTrips(tripsData);
+      setAdminTrips(tripsResult.data);
+      setAdminTripsError(tripsResult.error);
       setDestinations(destinationsResult.data);
       setDestinationsError(destinationsResult.error);
-      setPreviewDestinations(previewStore.getDestinations());
       setAdminGuides(resolvedGuides);
       setAdminGuidesError(adminGuidesResult.error);
       setAdminGuidesCount(
@@ -193,6 +200,7 @@ export function AdminDashboardPage({
         setAdminGuidesError(null);
         setAdminGuidesCount(latestGuides.length);
         setAdminTrips(latestTrips);
+        setAdminTripsError(null);
       } catch {
         // Pertahankan daftar pemandu yang sudah dimuat jika refresh latar belakang gagal.
       }
@@ -207,7 +215,7 @@ export function AdminDashboardPage({
   async function handleResetPreviewData() {
     previewStore.resetAll();
     await loadAdminData();
-    notify('Data pratinjau dikembalikan ke kondisi awal.', 'info');
+    notify('Data pratinjau lokal dikembalikan ke kondisi awal.', 'info');
   }
 
   return (
@@ -231,9 +239,9 @@ export function AdminDashboardPage({
           {/* Summary Strip */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
-              <p className="text-xs text-[#343C39]">Total Rute Trip (Pratinjau)</p>
+              <p className="text-xs text-[#343C39]">Total Paket Trip (Supabase)</p>
               <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[#172C28]">
-                {adminTrips.length}
+                {adminTripsError ? '-' : adminTrips.length}
               </p>
             </div>
             <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
@@ -253,14 +261,24 @@ export function AdminDashboardPage({
           </div>
 
           {activeSection === 'trips' && (
-            <TripManagementSection
-              trips={adminTrips}
-              destinations={previewDestinations}
-              guides={adminGuides}
-              guidesError={adminGuidesError}
-              onRefresh={loadAdminData}
-              onNotify={notify}
-            />
+            <>
+              {adminTripsError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-800/20 bg-red-50 px-4 py-3 text-xs text-red-900"
+                >
+                  {adminTripsError}
+                </div>
+              )}
+              <TripManagementSection
+                trips={adminTrips}
+                destinations={destinations}
+                guides={adminGuides}
+                guidesError={adminGuidesError}
+                onRefresh={loadAdminData}
+                onNotify={notify}
+              />
+            </>
           )}
 
           {activeSection === 'destinations' && (
@@ -297,15 +315,16 @@ export function AdminDashboardPage({
           {activeSection === 'operations' && (
             <div className="space-y-4">
               <h1 className="font-display text-2xl font-bold tracking-tight text-[#172C28]">
-                Ringkasan Operasional &amp; Penyimpanan Pratinjau
+                Ringkasan Operasional &amp; Status Migrasi
               </h1>
               <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-6 space-y-4 text-sm leading-relaxed text-[#343C39]">
                 <p>
-                  Perubahan pada Manajemen Trip dan Jadwal Keberangkatan saat ini
-                  masih disimpan di penyimpanan sementara browser (
-                  <code className="text-xs font-semibold text-[#172C28]">previewStore</code>)
-                  selama sesi pratinjau, sedangkan Manajemen Destinasi, Rute, dan
-                  Pemandu sudah terhubung ke database Supabase.
+                  Manajemen Trip (termasuk multi-guide, itinerary, dan galeri media),
+                  Manajemen Destinasi &amp; Rute, serta Verifikasi Pemandu sudah
+                  terhubung ke database Supabase. Penyimpanan sementara{' '}
+                  <code className="text-xs font-semibold text-[#172C28]">previewStore</code>{' '}
+                  hanya masih dipertahankan untuk modul pratinjau booking sebelum tahap
+                  integrasi transaksi berikutnya.
                 </p>
                 <div>
                   <button
@@ -314,7 +333,7 @@ export function AdminDashboardPage({
                     className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#172C28]/20 px-4 text-xs font-semibold text-[#172C28] hover:bg-[#172C28]/5 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Reset Data Pratinjau ke Awal</span>
+                    <span>Reset Data Pratinjau Lokal</span>
                   </button>
                 </div>
               </div>

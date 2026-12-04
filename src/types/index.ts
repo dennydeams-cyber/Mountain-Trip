@@ -1,4 +1,6 @@
-export type TripType = 'Open Trip' | 'Private Trip' | 'Expedition';
+export type TripType = 'open_trip' | 'private_trip' | 'expedition';
+
+export type PreviewTripType = 'Open Trip' | 'Private Trip' | 'Expedition';
 
 export type DifficultyLevel = 'Pemula' | 'Menengah' | 'Teknis';
 
@@ -206,7 +208,7 @@ export interface Guide {
   featured?: boolean;
 }
 
-export interface Trip {
+export interface PreviewTrip {
   id: string;
   slug: string;
   title: string;
@@ -218,7 +220,7 @@ export interface Trip {
   elevationMeters: number;
   durationLabel: string;
   durationDays: number;
-  tripType: TripType;
+  tripType: PreviewTripType;
   difficulty: DifficultyLevel;
   publicationStatus: TripPublicationStatus;
   rejectionNote?: string;
@@ -236,6 +238,79 @@ export interface Trip {
   featured?: boolean;
 }
 
+export interface TripGuideAssignment {
+  id: string;
+  tripId: string;
+  guideId: string;
+  isLeadGuide: boolean;
+  createdAt: string;
+}
+
+export interface TripPublicGuide extends PublicGuideRecord {
+  isLeadGuide: boolean;
+}
+
+export interface TripItineraryItem {
+  id: string;
+  tripId: string;
+  dayNumber: number;
+  activityTime: string | null;
+  title: string;
+  description: string | null;
+  displayOrder: number;
+}
+
+export interface TripMediaItem {
+  id: string;
+  tripId: string;
+  storagePath: string;
+  publicUrl: string;
+  caption: string | null;
+  displayOrder: number;
+  isCover: boolean;
+}
+
+export interface TripDestinationSummary {
+  id: string;
+  name: string;
+  slug: string;
+  province: string | null;
+  region: string | null;
+  elevationM: number | null;
+  imageUrl: string | null;
+  isActive: boolean;
+}
+
+export interface Trip {
+  id: string;
+  guideId: string;
+  routeId: string | null;
+  title: string;
+  slug: string;
+  description: string | null;
+  tripType: TripType;
+  publicationStatus: TripPublicationStatus;
+  meetingPoint: string | null;
+  meetingInstructions: string | null;
+  inclusions: string[];
+  exclusions: string[];
+  requirements: string[];
+  cancellationPolicy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  route: Route | null;
+  destination: TripDestinationSummary | null;
+  guideAssignments: TripGuideAssignment[];
+  itineraries: TripItineraryItem[];
+  media: TripMediaItem[];
+  coverImageUrl: string | null;
+  coverImageAlt: string;
+  durationLabel: string;
+  mountainName: string;
+  regionLabel: string;
+  elevationM: number | null;
+}
+
 export interface TripDeparture {
   id: string;
   tripId: string;
@@ -243,32 +318,43 @@ export interface TripDeparture {
   endDate: string;
   pricePerPerson: number;
   maxParticipants: number;
-  availableSlots: number;
+  availableSlots: number | null;
   bookingDeadline: string;
   status: DepartureStatus;
+  createdAt?: string;
+  updatedAt?: string;
   scheduleLabel?: string;
 }
 
 export interface TripWithSummary {
   trip: Trip;
-  nextDeparture: TripDeparture;
-  guide: Pick<Guide, 'id' | 'slug' | 'name' | 'roleTitle'>;
+  nextDeparture: TripDeparture | null;
+  leadGuide: TripPublicGuide | null;
+  guides: TripPublicGuide[];
+}
+
+export interface GuideTripSummary extends TripWithSummary {
+  assignedRole: 'lead' | 'assistant';
 }
 
 export interface AdminTripSummary {
   trip: Trip;
   destinationName: string;
-  guideName: string;
+  routeName: string;
+  leadGuideName: string;
+  guideNames: string[];
+  guideCount: number;
   startingPrice: number | null;
   nearestDeparture: TripDeparture | null;
   departuresCount: number;
-  hasBookings: boolean;
+  hasDepartures: boolean;
 }
 
 export interface TripDetailData {
   trip: Trip;
   departures: TripDeparture[];
-  guide: Guide;
+  leadGuide: TripPublicGuide | null;
+  guides: TripPublicGuide[];
 }
 
 export interface Booking {

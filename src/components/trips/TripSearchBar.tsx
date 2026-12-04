@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Compass, MapPin, Search } from 'lucide-react';
 import { destinationService } from '../../services/destinationService';
+import { TRIP_TYPE_OPTIONS } from '../../services/tripService';
 import { Destination, TripType } from '../../types';
 
 interface TripSearchBarProps {
@@ -20,11 +21,9 @@ const MONTH_OPTIONS = [
   { value: '2027-06', label: 'Juni 2027' },
 ];
 
-const TRIP_TYPE_OPTIONS: Array<{ value: '' | TripType; label: string }> = [
+const SEARCH_TYPE_OPTIONS: Array<{ value: '' | TripType; label: string }> = [
   { value: '', label: 'Semua Jenis Trip' },
-  { value: 'Open Trip', label: 'Open Trip' },
-  { value: 'Private Trip', label: 'Private Trip' },
-  { value: 'Expedition', label: 'Expedition' },
+  ...TRIP_TYPE_OPTIONS,
 ];
 
 export function TripSearchBar({
@@ -152,7 +151,7 @@ export function TripSearchBar({
             onChange={(e) => setType(e.target.value)}
             className="h-11 w-full rounded-lg border border-[#172C28]/15 bg-[#F5F3ED] px-3 text-sm text-[#172C28] focus:border-[#172C28] focus:outline-none"
           >
-            {TRIP_TYPE_OPTIONS.map((opt) => (
+            {SEARCH_TYPE_OPTIONS.map((opt) => (
               <option key={opt.label} value={opt.value}>
                 {opt.label}
               </option>

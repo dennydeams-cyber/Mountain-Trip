@@ -183,31 +183,39 @@ export function CustomerDashboardPage() {
                 Rencana Trip &amp; Simpanan Rute
               </h1>
               <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
-                <div className="divide-y divide-[#172C28]/10">
-                  {suggestedTrips.map(({ trip, nextDeparture }) => (
-                    <div
-                      key={trip.id}
-                      className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
-                    >
-                      <div>
-                        <p className="font-display text-sm font-bold text-[#172C28]">
-                          {trip.title}
-                        </p>
-                        <p className="mt-1 text-xs text-[#343C39]">
-                          {nextDeparture.scheduleLabel ??
-                            formatDateID(nextDeparture.startDate)}{' '}
-                          · {trip.meetingPoint}
-                        </p>
-                      </div>
-                      <Link
-                        to={`/trips/${trip.slug}`}
-                        className="inline-flex h-9 items-center rounded-lg border border-[#172C28]/20 px-3.5 text-xs font-semibold text-[#172C28] hover:bg-[#172C28]/5 whitespace-nowrap shrink-0"
+                {suggestedTrips.length === 0 ? (
+                  <p className="text-xs text-[#343C39]">
+                    Belum ada paket trip terpublikasi saat ini.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[#172C28]/10">
+                    {suggestedTrips.map(({ trip, nextDeparture }) => (
+                      <div
+                        key={trip.id}
+                        className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                       >
-                        Buka Detail Trip
-                      </Link>
-                    </div>
-                  ))}
-                </div>
+                        <div>
+                          <p className="font-display text-sm font-bold text-[#172C28]">
+                            {trip.title}
+                          </p>
+                          <p className="mt-1 text-xs text-[#343C39]">
+                            {nextDeparture
+                              ? nextDeparture.scheduleLabel ??
+                                formatDateID(nextDeparture.startDate)
+                              : 'Jadwal segera hadir'}{' '}
+                            · {trip.meetingPoint ?? trip.mountainName}
+                          </p>
+                        </div>
+                        <Link
+                          to={`/trips/${trip.slug}`}
+                          className="inline-flex h-9 items-center rounded-lg border border-[#172C28]/20 px-3.5 text-xs font-semibold text-[#172C28] hover:bg-[#172C28]/5 whitespace-nowrap shrink-0"
+                        >
+                          Buka Detail Trip
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

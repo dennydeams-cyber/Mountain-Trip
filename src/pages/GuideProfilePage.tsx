@@ -15,38 +15,51 @@ import { GuideCard } from '../components/guides/GuideCard';
 import { TripCard } from '../components/trips/TripCard';
 import { guideService, GuideServiceError } from '../services/guideService';
 import { tripService } from '../services/tripService';
-import type { PublicGuideRecord, TripWithSummary } from '../types';
+import type { GuideTripSummary, PublicGuideRecord } from '../types';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
 
 export function GuideProfilePage() {
   const { slug } = useParams<{ slug?: string }>();
 
   const [allGuides, setAllGuides] = useState<PublicGuideRecord[]>([]);
-  const [ledTrips, setLedTrips] = useState<TripWithSummary[]>([]);
+  const [assignedTrips, setAssignedTrips] = useState<GuideTripSummary[]>([]);
+  const [tripsWarning, setTripsWarning] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadGuideData = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    setTripsWarning(null);
 
     try {
-      const [guidesList, tripsList] = await Promise.all([
-        guideService.listPublicVerifiedGuides(),
-        tripService.getTrips().catch(() => [] as TripWithSummary[]),
+      const guidesPromise = guideService.listPublicVerifiedGuides();
+      const tripsPromise = slug
+        ? tripService.getTripsForGuide(slug).then(
+            (data) => ({ data, error: null as string | null }),
+            (err: unknown) => ({
+              data: [] as GuideTripSummary[],
+              error:
+                err instanceof Error
+                  ? err.message
+                  : 'Gagal memuat jadwal ekspedisi pemandu.',
+            })
+          )
+        : Promise.resolve({ data: [] as GuideTripSummary[], error: null as string | null });
+
+      const [guidesList, tripsResult] = await Promise.all([
+        guidesPromise,
+        tripsPromise,
       ]);
 
       setAllGuides(guidesList);
 
       if (slug) {
         const matched = guidesList.find((item) => item.id === slug);
-        setLedTrips(
-          matched
-            ? tripsList.filter((item) => item.trip.guideId === matched.id)
-            : []
-        );
+        setAssignedTrips(matched ? tripsResult.data : []);
+        setTripsWarning(matched ? tripsResult.error : null);
       } else {
-        setLedTrips([]);
+        setAssignedTrips([]);
       }
     } catch (err) {
       const message =
@@ -55,7 +68,7 @@ export function GuideProfilePage() {
           : 'Terjadi gangguan saat memuat data pemandu terverifikasi.';
       setLoadError(message);
       setAllGuides([]);
-      setLedTrips([]);
+      setAssignedTrips([]);
     } finally {
       setIsLoading(false);
     }
@@ -308,26 +321,58 @@ export function GuideProfilePage() {
 
       <section className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
         <div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#172C28]">
-            Jadwal yang Dipimpin {guide.fullName}
-          </h2>
-          {ledTrips.length === 0 ? (
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-[#172C28]">
+              Ekspedisi yang Diampu {guide.fullName}
+            </h2>
+            {assignedTrips.length > 0 && (
+              <span className="text-xs font-medium text-[#343C39] tabular-nums">
+                {assignedTrips.length} trip aktif
+              </span>
+            )}
+          </div>
+
+          {tripsWarning ? (
             <div className="mt-6">
               <EmptyState
-                title="Belum ada jadwal aktif"
-                description="Pemandu ini belum memiliki jadwal keberangkatan terbuka untuk periode ini."
+                variant="error"
+                title="Gagal memuat jadwal trip pemandu"
+                description={tripsWarning}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => void loadGuideData()}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172C28] px-5 text-xs font-semibold text-[#F5F3ED] hover:bg-[#223E39] cursor-pointer"
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    <span>Muat Ulang</span>
+                  </button>
+                }
+              />
+            </div>
+          ) : assignedTrips.length === 0 ? (
+            <div className="mt-6">
+              <EmptyState
+                title="Belum ada trip aktif"
+                description="Pemandu ini belum ditugaskan pada trip terpublikasi untuk periode ini."
               />
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {ledTrips.map(({ trip, nextDeparture, guide: tripGuide }) => (
-                <TripCard
-                  key={trip.id}
-                  trip={trip}
-                  nextDeparture={nextDeparture}
-                  guideName={tripGuide.name}
-                />
-              ))}
+              {assignedTrips.map(
+                ({ trip, nextDeparture, leadGuide, guides, assignedRole }) => (
+                  <TripCard
+                    key={trip.id}
+                    trip={trip}
+                    nextDeparture={nextDeparture}
+                    guideName={leadGuide?.fullName ?? 'Pemandu Terdaftar'}
+                    coGuideCount={Math.max(0, guides.length - 1)}
+                    roleBadge={
+                      assignedRole === 'lead' ? 'Lead Guide' : 'Asisten Pemandu'
+                    }
+                  />
+                )
+              )}
             </div>
           )}
         </div>
