@@ -64,6 +64,7 @@ export function AdminDashboardPage({
   const [adminGuidesError, setAdminGuidesError] = useState<string | null>(null);
   const [adminGuidesCount, setAdminGuidesCount] = useState<number | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
+  const [destinationsError, setDestinationsError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -105,9 +106,19 @@ export function AdminDashboardPage({
   const loadAdminData = useCallback(async () => {
     setLoadError(false);
     setAdminGuidesError(null);
+    setDestinationsError(null);
     try {
-      const [destinationsData, adminGuidesResult] = await Promise.all([
-        destinationService.getDestinations('Semua', { activeOnly: false }),
+      const [destinationsResult, adminGuidesResult] = await Promise.all([
+        destinationService
+          .getDestinations('Semua', { activeOnly: false })
+          .then((data) => ({ data, error: null as string | null }))
+          .catch((err: unknown) => ({
+            data: [] as Destination[],
+            error:
+              err instanceof Error
+                ? err.message
+                : 'Gagal memuat daftar destinasi dari server.',
+          })),
         canAccessAdminGuides
           ? guideService
               .listAdminGuides()
@@ -130,7 +141,8 @@ export function AdminDashboardPage({
       const tripsData = await tripService.getAdminTrips(resolvedGuides);
 
       setAdminTrips(tripsData);
-      setDestinations(destinationsData);
+      setDestinations(destinationsResult.data);
+      setDestinationsError(destinationsResult.error);
       setAdminGuides(resolvedGuides);
       setAdminGuidesError(adminGuidesResult.error);
       setAdminGuidesCount(
@@ -244,6 +256,7 @@ export function AdminDashboardPage({
           {activeSection === 'destinations' && (
             <DestinationManagementSection
               destinations={destinations}
+              destinationsError={destinationsError}
               onRefresh={loadAdminData}
               onNotify={notify}
             />
@@ -278,11 +291,11 @@ export function AdminDashboardPage({
               </h1>
               <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-6 space-y-4 text-sm leading-relaxed text-[#343C39]">
                 <p>
-                  Perubahan pada Manajemen Trip, Jadwal Keberangkatan, dan Manajemen
-                  Destinasi saat ini disimpan di penyimpanan sementara browser
-                  (<code className="text-xs font-semibold text-[#172C28]">previewStore</code>)
-                  agar konsisten dengan halaman katalog dan kalender detail selama sesi
-                  pengujian. Fitur belum terhubung ke database produksi Supabase.
+                  Perubahan pada Manajemen Trip dan Jadwal Keberangkatan saat ini
+                  masih disimpan di penyimpanan sementara browser (
+                  <code className="text-xs font-semibold text-[#172C28]">previewStore</code>)
+                  selama sesi pratinjau, sedangkan Manajemen Destinasi, Rute, dan
+                  Pemandu sudah terhubung ke database Supabase.
                 </p>
                 <div>
                   <button

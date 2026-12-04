@@ -58,7 +58,7 @@ export function ExploreTripsPage() {
           difficulty,
           sortBy,
         }),
-        destinationService.getDestinations(),
+        destinationService.getDestinations().catch(() => [] as Destination[]),
       ]);
       setTrips(tripsData);
       setDestinations(destinationsData);

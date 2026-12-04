@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Compass, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Compass, RotateCcw, ShieldCheck } from 'lucide-react';
 import { PublicLayout } from '../components/layout/PublicLayout';
 import { SafeImage } from '../components/ui/SafeImage';
 import { SectionHeader } from '../components/ui/SectionHeader';
@@ -13,6 +13,7 @@ import { GuideCard } from '../components/guides/GuideCard';
 import { PrivateTripModal } from '../components/trips/PrivateTripModal';
 import { destinationService } from '../services/destinationService';
 import { guideService, GuideServiceError } from '../services/guideService';
+import { summarizeRouteDifficulties } from '../services/routeService';
 import { tripService } from '../services/tripService';
 import {
   Destination,
@@ -34,8 +35,28 @@ export function HomePage() {
   const [highlights, setHighlights] = useState<HomeHighlights | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [isLoadingDestinations, setIsLoadingDestinations] = useState(true);
+  const [destinationsError, setDestinationsError] = useState<string | null>(null);
   const [isLoadingGuides, setIsLoadingGuides] = useState(true);
   const [guidesError, setGuidesError] = useState<string | null>(null);
+
+  const loadPublicDestinations = useCallback(async () => {
+    setIsLoadingDestinations(true);
+    setDestinationsError(null);
+    try {
+      const data = await destinationService.getDestinations();
+      setDestinations(data);
+    } catch (err) {
+      setDestinations([]);
+      setDestinationsError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal memuat daftar destinasi gunung dari server.'
+      );
+    } finally {
+      setIsLoadingDestinations(false);
+    }
+  }, []);
 
   const loadPublicGuides = useCallback(async () => {
     setIsLoadingGuides(true);
@@ -62,16 +83,13 @@ export function HomePage() {
       setIsLoading(true);
       setLoadError(false);
       try {
-        const [tripsData, destinationsData, highlightsData] =
-          await Promise.all([
-            tripService.getFeaturedTrips(),
-            destinationService.getDestinations(),
-            tripService.getHomeHighlights(),
-          ]);
+        const [tripsData, highlightsData] = await Promise.all([
+          tripService.getFeaturedTrips(),
+          tripService.getHomeHighlights(),
+        ]);
 
         if (!isMounted) return;
         setFeaturedTrips(tripsData);
-        setDestinations(destinationsData);
         setHighlights(highlightsData);
       } catch {
         if (isMounted) setLoadError(true);
@@ -81,11 +99,12 @@ export function HomePage() {
     }
 
     void loadHomeData();
+    void loadPublicDestinations();
     void loadPublicGuides();
     return () => {
       isMounted = false;
     };
-  }, [loadPublicGuides]);
+  }, [loadPublicDestinations, loadPublicGuides]);
 
   const photoDestinations = destinations.slice(0, 3);
   const contourDestinations = destinations.slice(3, 6);
@@ -209,64 +228,105 @@ export function HomePage() {
             }
           />
 
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-12">
-            {photoDestinations.map((dest, idx) => (
-              <Link
-                key={dest.id}
-                to={`/trips?destination=${encodeURIComponent(dest.name)}`}
-                className={`group relative overflow-hidden rounded-xl border border-[#172C28]/12 bg-[#172C28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28] ${
-                  idx === 0
-                    ? 'aspect-[16/10] md:col-span-6'
-                    : 'aspect-[4/3] md:col-span-3 md:aspect-auto'
-                }`}
-              >
-                <SafeImage
-                  src={dest.imageUrl}
-                  alt={dest.imageAlt || dest.name}
-                  fallbackTitle={dest.name}
-                  className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#172C28]/90 via-[#172C28]/30 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-5 text-[#F5F3ED]">
-                  <div className="flex items-center gap-2 text-xs text-[#D9A86C]">
-                    <span>{dest.province}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">
-                      {dest.elevationMeters.toLocaleString('id-ID')} mdpl
-                    </span>
-                  </div>
-                  <h3 className="mt-1 font-display text-xl font-bold tracking-tight">
-                    {dest.name}
-                  </h3>
-                  <p className="mt-1 text-xs text-[#F5F3ED]/80">
-                    Musim terbaik: {dest.bestSeason} · {dest.activeTripsCount} jadwal
-                  </p>
-                </div>
-              </Link>
-            ))}
+          <div className="mt-8">
+            {isLoadingDestinations ? (
+              <CardGridSkeleton count={3} />
+            ) : destinationsError ? (
+              <EmptyState
+                variant="error"
+                title="Gagal memuat destinasi populer"
+                description={destinationsError}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => void loadPublicDestinations()}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#172C28] px-4 text-xs font-semibold text-[#F5F3ED] hover:bg-[#223E39] cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Coba Lagi</span>
+                  </button>
+                }
+              />
+            ) : destinations.length === 0 ? (
+              <EmptyState
+                title="Belum ada destinasi aktif"
+                description="Destinasi gunung aktif yang ditambahkan admin akan tampil di sini."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                {photoDestinations.map((dest, idx) => (
+                  <Link
+                    key={dest.id}
+                    to={`/trips?destination=${encodeURIComponent(dest.name)}`}
+                    className={`group relative overflow-hidden rounded-xl border border-[#172C28]/12 bg-[#172C28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28] ${
+                      idx === 0
+                        ? 'aspect-[16/10] md:col-span-6'
+                        : 'aspect-[4/3] md:col-span-3 md:aspect-auto'
+                    }`}
+                  >
+                    {dest.imageUrl ? (
+                      <SafeImage
+                        key={dest.imageUrl ?? dest.id}
+                        src={dest.imageUrl}
+                        alt={dest.name}
+                        fallbackTitle={dest.name}
+                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <TopographicGraphic
+                        elevationMeters={dest.elevationM}
+                        label={dest.name}
+                        province={dest.province ?? dest.region}
+                      />
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#172C28]/90 via-[#172C28]/30 to-transparent" />
+                    <div className="absolute inset-x-0 bottom-0 p-5 text-[#F5F3ED]">
+                      <div className="flex items-center gap-2 text-xs text-[#D9A86C]">
+                        <span>{dest.province ?? dest.region ?? 'Indonesia'}</span>
+                        {dest.elevationM !== null && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">
+                              {dest.elevationM.toLocaleString('id-ID')} mdpl
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <h3 className="mt-1 font-display text-xl font-bold tracking-tight">
+                        {dest.name}
+                      </h3>
+                      <p className="mt-1 text-xs text-[#F5F3ED]/80">
+                        {summarizeRouteDifficulties(dest.routes)} · {dest.activeTripsCount}{' '}
+                        jadwal
+                      </p>
+                    </div>
+                  </Link>
+                ))}
 
-            {contourDestinations.map((dest) => (
-              <Link
-                key={dest.id}
-                to={`/trips?destination=${encodeURIComponent(dest.name)}`}
-                className="group overflow-hidden rounded-xl border border-[#172C28]/15 transition-colors duration-150 hover:border-[#D9A86C] md:col-span-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28]"
-              >
-                <div className="flex h-full flex-col justify-between bg-[#172C28]">
-                  <TopographicGraphic
-                    elevationMeters={dest.elevationMeters}
-                    label={dest.name}
-                    province={dest.province}
-                  />
-                  <div className="flex items-center justify-between border-t border-[#F5F3ED]/10 bg-[#172C28] px-6 py-3.5 text-xs text-[#F5F3ED]/80">
-                    <span>Level {dest.difficulty}</span>
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#D9A86C]">
-                      Lihat jadwal
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
+                {contourDestinations.map((dest) => (
+                  <Link
+                    key={dest.id}
+                    to={`/trips?destination=${encodeURIComponent(dest.name)}`}
+                    className="group overflow-hidden rounded-xl border border-[#172C28]/15 transition-colors duration-150 hover:border-[#D9A86C] md:col-span-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28]"
+                  >
+                    <div className="flex h-full flex-col justify-between bg-[#172C28]">
+                      <TopographicGraphic
+                        elevationMeters={dest.elevationM}
+                        label={dest.name}
+                        province={dest.province ?? dest.region}
+                      />
+                      <div className="flex items-center justify-between border-t border-[#F5F3ED]/10 bg-[#172C28] px-6 py-3.5 text-xs text-[#F5F3ED]/80">
+                        <span>{summarizeRouteDifficulties(dest.routes)}</span>
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#D9A86C]">
+                          Lihat jadwal
+                          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

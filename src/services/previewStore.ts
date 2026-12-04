@@ -4,7 +4,7 @@ import {
   PREVIEW_TRIPS,
   PREVIEW_TRIP_DEPARTURES,
 } from '../data/previewData';
-import { Destination, Trip, TripDeparture } from '../types';
+import { PreviewDestination, Trip, TripDeparture } from '../types';
 
 /**
  * ADAPTER PENYIMPANAN PREVIEW SEMENTARA (localStorage + in-memory fallback)
@@ -30,7 +30,7 @@ export interface PreviewBookingRecord {
 const memoryFallback: {
   trips?: Trip[];
   departures?: TripDeparture[];
-  destinations?: Destination[];
+  destinations?: PreviewDestination[];
   bookings?: PreviewBookingRecord[];
 } = {};
 
@@ -93,9 +93,9 @@ export const previewStore = {
     writeToStorage(STORAGE_KEYS.departures, departures);
   },
 
-  getDestinations(): Destination[] {
+  getDestinations(): PreviewDestination[] {
     if (!memoryFallback.destinations) {
-      memoryFallback.destinations = readFromStorage<Destination>(
+      memoryFallback.destinations = readFromStorage<PreviewDestination>(
         STORAGE_KEYS.destinations,
         PREVIEW_DESTINATIONS
       );
@@ -103,7 +103,7 @@ export const previewStore = {
     return [...memoryFallback.destinations];
   },
 
-  saveDestinations(destinations: Destination[]): void {
+  saveDestinations(destinations: PreviewDestination[]): void {
     memoryFallback.destinations = [...destinations];
     writeToStorage(STORAGE_KEYS.destinations, destinations);
   },

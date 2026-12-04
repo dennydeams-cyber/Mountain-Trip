@@ -1,7 +1,7 @@
 import {
-  Destination,
   Guide,
   GuideScheduleItem,
+  PreviewDestination,
   Trip,
   TripDeparture,
   UserProfile,
@@ -125,7 +125,7 @@ export const PREVIEW_GUIDES: Guide[] = [
   },
 ];
 
-export const PREVIEW_DESTINATIONS: Destination[] = [
+export const PREVIEW_DESTINATIONS: PreviewDestination[] = [
   {
     id: 'd-01',
     slug: 'gunung-rinjani',

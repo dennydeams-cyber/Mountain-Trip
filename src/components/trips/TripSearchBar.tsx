@@ -44,7 +44,7 @@ export function TripSearchBar({
   );
 
   useEffect(() => {
-    if (destinationsProp && destinationsProp.length > 0) {
+    if (destinationsProp !== undefined) {
       setDestinations(destinationsProp);
       return;
     }
@@ -105,7 +105,8 @@ export function TripSearchBar({
             <option value="">Semua Destinasi</option>
             {destinations.map((dest) => (
               <option key={dest.id} value={dest.name}>
-                {dest.name} ({dest.province})
+                {dest.name}
+                {dest.province ? ` (${dest.province})` : ''}
               </option>
             ))}
           </select>

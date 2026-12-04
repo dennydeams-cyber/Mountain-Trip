@@ -1,7 +1,7 @@
 interface TopographicGraphicProps {
-  elevationMeters: number;
+  elevationMeters: number | null;
   label: string;
-  province: string;
+  province: string | null;
 }
 
 export function TopographicGraphic({
@@ -48,9 +48,11 @@ export function TopographicGraphic({
       </svg>
 
       <div className="relative z-10 flex items-center justify-between text-xs text-[#F5F3ED]/75">
-        <span>{province}</span>
+        <span>{province || 'Indonesia'}</span>
         <span className="tabular-nums font-medium text-[#D9A86C]">
-          {elevationMeters.toLocaleString('id-ID')} mdpl
+          {elevationMeters !== null
+            ? `${elevationMeters.toLocaleString('id-ID')} mdpl`
+            : 'Elevasi -'}
         </span>
       </div>
 

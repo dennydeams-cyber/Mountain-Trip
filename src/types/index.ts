@@ -118,7 +118,47 @@ export interface ItineraryDay {
   summary: string;
 }
 
+export type RouteDifficulty = 'easy' | 'moderate' | 'hard' | 'very_hard';
+
+export interface Route {
+  id: string;
+  destinationId: string;
+  name: string;
+  trailhead: string | null;
+  summit: string | null;
+  distanceKm: number | null;
+  elevationGainM: number | null;
+  estimatedDurationHours: number | null;
+  difficulty: RouteDifficulty | null;
+  gpxStoragePath: string | null;
+  description: string | null;
+  isActive: boolean;
+}
+
 export interface Destination {
+  id: string;
+  name: string;
+  slug: string;
+  province: string | null;
+  region: string | null;
+  description: string | null;
+  elevationM: number | null;
+  hikingDistanceKm: number | null;
+  estimatedDurationHours: number | null;
+  trailInfo: string | null;
+  facilities: string[];
+  waterSources: string[];
+  safetyNotes: string | null;
+  imageUrl: string | null;
+  isActive: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  activeTripsCount: number;
+  routes?: Route[];
+}
+
+export interface PreviewDestination {
   id: string;
   slug: string;
   name: string;

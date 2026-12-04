@@ -314,7 +314,9 @@ export function TripFormModal({
               >
                 {destinations.map((dest) => (
                   <option key={dest.id} value={dest.id}>
-                    {dest.name} ({dest.province}){!dest.isActive ? ' [Nonaktif]' : ''}
+                    {dest.name}
+                    {dest.province ? ` (${dest.province})` : ''}
+                    {!dest.isActive ? ' [Nonaktif]' : ''}
                   </option>
                 ))}
               </select>

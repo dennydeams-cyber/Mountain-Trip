@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { PRESET_MOUNTAIN_IMAGES } from '../../data/previewData';
 import { DestinationInput } from '../../services/destinationService';
-import { Destination, DifficultyLevel } from '../../types';
+import { Destination } from '../../types';
 
 interface DestinationFormModalProps {
   isOpen: boolean;
@@ -33,15 +33,14 @@ export function DestinationFormModal({
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
   const [province, setProvince] = useState('');
-  const [elevationMeters, setElevationMeters] = useState('2500');
+  const [region, setRegion] = useState('');
+  const [elevationM, setElevationM] = useState('');
+  const [hikingDistanceKm, setHikingDistanceKm] = useState('');
+  const [estimatedDurationHours, setEstimatedDurationHours] = useState('');
   const [description, setDescription] = useState('');
-  const [difficulty, setDifficulty] = useState<DifficultyLevel>('Menengah');
-  const [hikingDistance, setHikingDistance] = useState('');
-  const [estimatedDuration, setEstimatedDuration] = useState('');
   const [trailInfo, setTrailInfo] = useState('');
-  const [trailheadsText, setTrailheadsText] = useState('');
   const [facilitiesText, setFacilitiesText] = useState('');
-  const [waterSources, setWaterSources] = useState('');
+  const [waterSourcesText, setWaterSourcesText] = useState('');
   const [safetyNotes, setSafetyNotes] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -56,16 +55,27 @@ export function DestinationFormModal({
       setName(editingDestination.name);
       setSlug(editingDestination.slug);
       setSlugEdited(true);
-      setProvince(editingDestination.province);
-      setElevationMeters(String(editingDestination.elevationMeters));
-      setDescription(editingDestination.description);
-      setDifficulty(editingDestination.difficulty);
-      setHikingDistance(editingDestination.hikingDistance ?? '');
-      setEstimatedDuration(editingDestination.estimatedDuration ?? '');
+      setProvince(editingDestination.province ?? '');
+      setRegion(editingDestination.region ?? '');
+      setElevationM(
+        editingDestination.elevationM !== null
+          ? String(editingDestination.elevationM)
+          : ''
+      );
+      setHikingDistanceKm(
+        editingDestination.hikingDistanceKm !== null
+          ? String(editingDestination.hikingDistanceKm)
+          : ''
+      );
+      setEstimatedDurationHours(
+        editingDestination.estimatedDurationHours !== null
+          ? String(editingDestination.estimatedDurationHours)
+          : ''
+      );
+      setDescription(editingDestination.description ?? '');
       setTrailInfo(editingDestination.trailInfo ?? '');
-      setTrailheadsText(editingDestination.trailheads.join(', '));
-      setFacilitiesText((editingDestination.facilities ?? []).join('\n'));
-      setWaterSources(editingDestination.waterSources ?? '');
+      setFacilitiesText(editingDestination.facilities.join('\n'));
+      setWaterSourcesText(editingDestination.waterSources.join('\n'));
       setSafetyNotes(editingDestination.safetyNotes ?? '');
       setImageUrl(editingDestination.imageUrl ?? '');
       setIsActive(editingDestination.isActive);
@@ -74,15 +84,14 @@ export function DestinationFormModal({
       setSlug('');
       setSlugEdited(false);
       setProvince('');
-      setElevationMeters('2800');
+      setRegion('');
+      setElevationM('');
+      setHikingDistanceKm('');
+      setEstimatedDurationHours('');
       setDescription('');
-      setDifficulty('Menengah');
-      setHikingDistance('14 km PP');
-      setEstimatedDuration('2 Hari 1 Malam');
       setTrailInfo('');
-      setTrailheadsText('Basecamp Utama');
       setFacilitiesText('Pos Registrasi\nArea Camp Terbuka');
-      setWaterSources('');
+      setWaterSourcesText('');
       setSafetyNotes('');
       setImageUrl('');
       setIsActive(true);
@@ -111,41 +120,62 @@ export function DestinationFormModal({
       setErrorMessage('Slug destinasi wajib diisi.');
       return;
     }
-    if (!province.trim()) {
-      setErrorMessage('Provinsi/kabupaten wajib diisi.');
+
+    const parsedElevation = elevationM.trim() ? Number(elevationM) : null;
+    if (
+      parsedElevation !== null &&
+      (!Number.isFinite(parsedElevation) ||
+        !Number.isInteger(parsedElevation) ||
+        parsedElevation < 0)
+    ) {
+      setErrorMessage(
+        'Ketinggian gunung (mdpl) harus berupa bilangan bulat 0 atau lebih.'
+      );
       return;
     }
-    const parsedElevation = Number(elevationMeters);
-    if (!Number.isFinite(parsedElevation) || parsedElevation < 100) {
-      setErrorMessage('Ketinggian gunung minimal 100 mdpl.');
+
+    const parsedDistanceKm = hikingDistanceKm.trim()
+      ? Number(hikingDistanceKm)
+      : null;
+    if (
+      parsedDistanceKm !== null &&
+      (!Number.isFinite(parsedDistanceKm) || parsedDistanceKm < 0)
+    ) {
+      setErrorMessage('Jarak pendakian (km) harus bernilai 0 atau lebih.');
       return;
     }
-    if (!description.trim()) {
-      setErrorMessage('Deskripsi destinasi wajib diisi.');
+
+    const parsedDurationHours = estimatedDurationHours.trim()
+      ? Number(estimatedDurationHours)
+      : null;
+    if (
+      parsedDurationHours !== null &&
+      (!Number.isFinite(parsedDurationHours) || parsedDurationHours < 0)
+    ) {
+      setErrorMessage('Estimasi durasi (jam) harus bernilai 0 atau lebih.');
       return;
     }
 
     const input: DestinationInput = {
-      name,
-      slug,
-      province,
-      elevationMeters: parsedElevation,
-      description,
-      difficulty,
-      hikingDistance,
-      estimatedDuration,
-      trailInfo,
-      trailheads: trailheadsText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      name: name.trim(),
+      slug: slug.trim().toLowerCase(),
+      province: province.trim() || null,
+      region: region.trim() || null,
+      elevationM: parsedElevation,
+      hikingDistanceKm: parsedDistanceKm,
+      estimatedDurationHours: parsedDurationHours,
+      description: description.trim() || null,
+      trailInfo: trailInfo.trim() || null,
       facilities: facilitiesText
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
-      waterSources,
-      safetyNotes,
-      imageUrl,
+      waterSources: waterSourcesText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      safetyNotes: safetyNotes.trim() || null,
+      imageUrl: imageUrl.trim() || null,
       isActive,
     };
 
@@ -179,7 +209,8 @@ export function DestinationFormModal({
               {editingDestination ? 'Edit Destinasi Gunung' : 'Tambah Destinasi Baru'}
             </h2>
             <p className="mt-0.5 text-xs text-[#343C39]">
-              Lengkapi informasi ketinggian, jalur, sumber air, dan keselamatan.
+              Lengkapi informasi wilayah, ketinggian, fasilitas, sumber air, dan keselamatan.
+              Rute dan tingkat kesulitan dikelola melalui menu Rute.
             </p>
           </div>
           <button
@@ -245,7 +276,7 @@ export function DestinationFormModal({
                 htmlFor="dest-province"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Provinsi / Kabupaten
+                Provinsi / Kabupaten (Opsional)
               </label>
               <input
                 id="dest-province"
@@ -259,39 +290,38 @@ export function DestinationFormModal({
 
             <div>
               <label
-                htmlFor="dest-elevation"
+                htmlFor="dest-region"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Ketinggian (mdpl)
+                Koridor / Kawasan (Opsional)
               </label>
               <input
-                id="dest-elevation"
-                type="number"
-                min={100}
-                max={9000}
-                value={elevationMeters}
-                onChange={(e) => setElevationMeters(e.target.value)}
-                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm tabular-nums text-[#172C28]"
+                id="dest-region"
+                type="text"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                placeholder="Jawa Tengah Highlands"
+                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28]"
               />
             </div>
 
             <div>
               <label
-                htmlFor="dest-difficulty"
+                htmlFor="dest-elevation"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Tingkat Kesulitan
+                Ketinggian (mdpl, Opsional)
               </label>
-              <select
-                id="dest-difficulty"
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value as DifficultyLevel)}
-                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28]"
-              >
-                <option value="Pemula">Pemula</option>
-                <option value="Menengah">Menengah</option>
-                <option value="Teknis">Teknis</option>
-              </select>
+              <input
+                id="dest-elevation"
+                type="number"
+                min={0}
+                step={1}
+                value={elevationM}
+                onChange={(e) => setElevationM(e.target.value)}
+                placeholder="3153"
+                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm tabular-nums text-[#172C28]"
+              />
             </div>
 
             <div>
@@ -317,15 +347,17 @@ export function DestinationFormModal({
                 htmlFor="dest-distance"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Jarak Pendakian
+                Jarak Pendakian (km, Opsional)
               </label>
               <input
                 id="dest-distance"
-                type="text"
-                value={hikingDistance}
-                onChange={(e) => setHikingDistance(e.target.value)}
-                placeholder="Misal: 14 km PP"
-                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28]"
+                type="number"
+                min={0}
+                step="0.1"
+                value={hikingDistanceKm}
+                onChange={(e) => setHikingDistanceKm(e.target.value)}
+                placeholder="14.5"
+                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm tabular-nums text-[#172C28]"
               />
             </div>
 
@@ -334,15 +366,17 @@ export function DestinationFormModal({
                 htmlFor="dest-duration"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Estimasi Durasi
+                Estimasi Durasi (jam, Opsional)
               </label>
               <input
                 id="dest-duration"
-                type="text"
-                value={estimatedDuration}
-                onChange={(e) => setEstimatedDuration(e.target.value)}
-                placeholder="Misal: 2 Hari 1 Malam"
-                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28]"
+                type="number"
+                min={0}
+                step="0.5"
+                value={estimatedDurationHours}
+                onChange={(e) => setEstimatedDurationHours(e.target.value)}
+                placeholder="12"
+                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm tabular-nums text-[#172C28]"
               />
             </div>
 
@@ -351,7 +385,7 @@ export function DestinationFormModal({
                 htmlFor="dest-description"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Deskripsi
+                Deskripsi (Opsional)
               </label>
               <textarea
                 id="dest-description"
@@ -367,7 +401,7 @@ export function DestinationFormModal({
                 htmlFor="dest-trail-info"
                 className="mb-1 block text-xs font-medium text-[#343C39]"
               >
-                Informasi Jalur
+                Informasi Jalur (Opsional)
               </label>
               <textarea
                 id="dest-trail-info"
@@ -376,23 +410,6 @@ export function DestinationFormModal({
                 onChange={(e) => setTrailInfo(e.target.value)}
                 placeholder="Karakter medan, kemiringan lereng, dan titik penting jalur."
                 className="w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] p-3 text-sm text-[#172C28]"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="dest-trailheads"
-                className="mb-1 block text-xs font-medium text-[#343C39]"
-              >
-                Pintu Jalur Resmi (pisahkan dengan koma)
-              </label>
-              <input
-                id="dest-trailheads"
-                type="text"
-                value={trailheadsText}
-                onChange={(e) => setTrailheadsText(e.target.value)}
-                placeholder="Kledung, Sigedang, Ndoro Arum"
-                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28]"
               />
             </div>
 
@@ -412,40 +429,38 @@ export function DestinationFormModal({
               />
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label
-                  htmlFor="dest-water"
-                  className="mb-1 block text-xs font-medium text-[#343C39]"
-                >
-                  Sumber Air
-                </label>
-                <input
-                  id="dest-water"
-                  type="text"
-                  value={waterSources}
-                  onChange={(e) => setWaterSources(e.target.value)}
-                  placeholder="Misal: Tidak ada di puncak; bawa dari basecamp"
-                  className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-xs text-[#172C28]"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="dest-water"
+                className="mb-1 block text-xs font-medium text-[#343C39]"
+              >
+                Sumber Air (1 per baris)
+              </label>
+              <textarea
+                id="dest-water"
+                rows={3}
+                value={waterSourcesText}
+                onChange={(e) => setWaterSourcesText(e.target.value)}
+                placeholder={'Mata Air Pos 2\nSungai Basecamp'}
+                className="w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] p-3 text-xs text-[#172C28]"
+              />
+            </div>
 
-              <div>
-                <label
-                  htmlFor="dest-safety"
-                  className="mb-1 block text-xs font-medium text-[#343C39]"
-                >
-                  Catatan Keselamatan
-                </label>
-                <input
-                  id="dest-safety"
-                  type="text"
-                  value={safetyNotes}
-                  onChange={(e) => setSafetyNotes(e.target.value)}
-                  placeholder="Misal: Waspadai gas belerang kawah & suhu dingin"
-                  className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-xs text-[#172C28]"
-                />
-              </div>
+            <div className="sm:col-span-2">
+              <label
+                htmlFor="dest-safety"
+                className="mb-1 block text-xs font-medium text-[#343C39]"
+              >
+                Catatan Keselamatan (Opsional)
+              </label>
+              <input
+                id="dest-safety"
+                type="text"
+                value={safetyNotes}
+                onChange={(e) => setSafetyNotes(e.target.value)}
+                placeholder="Misal: Waspadai gas belerang kawah & suhu dingin"
+                className="h-10 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-xs text-[#172C28]"
+              />
             </div>
 
             <div className="sm:col-span-2">
