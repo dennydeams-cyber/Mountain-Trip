@@ -102,7 +102,11 @@ export function DestinationDetailModal({
             <div>
               <dt className="text-[#343C39]">Trip Terpublikasi</dt>
               <dd className="mt-0.5 font-medium tabular-nums text-[#172C28]">
-                {destination.activeTripsCount} trip
+                {destination.activeTripsCountStatus === 'ok' &&
+                destination.activeTripsCount !== null
+                  ? `${destination.activeTripsCount} trip`
+                  : destination.activeTripsCountError ||
+                    'Jumlah trip aktif tidak tersedia'}
               </dd>
             </div>
             <div>

@@ -141,6 +141,17 @@ export function DestinationManagementSection({
         />
       ) : (
         <>
+          {destinations.some((d) => d.activeTripsCountStatus !== 'ok') && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-800/25 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+            >
+              {destinations.find((d) => d.activeTripsCountStatus !== 'ok')
+                ?.activeTripsCountError ??
+                'Sebagian jumlah trip aktif tidak dapat dimuat dari server.'}
+            </div>
+          )}
+
           {/* Desktop Table */}
           <div className="hidden overflow-x-auto rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] lg:block">
             <table className="w-full text-left text-sm">
@@ -198,7 +209,21 @@ export function DestinationManagementSection({
                         </p>
                       </td>
                       <td className="px-4 py-3.5 text-xs tabular-nums text-[#172C28]">
-                        {dest.activeTripsCount}
+                        {dest.activeTripsCountStatus === 'ok' &&
+                        dest.activeTripsCount !== null ? (
+                          dest.activeTripsCount
+                        ) : (
+                          <span
+                            title={dest.activeTripsCountError ?? undefined}
+                            className="font-medium text-amber-900"
+                          >
+                            {dest.activeTripsCountStatus === 'rls_denied'
+                              ? 'Akses RLS ditolak'
+                              : dest.activeTripsCountStatus === 'network_error'
+                                ? 'Koneksi gagal'
+                                : 'Gagal muat'}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-xs font-medium text-[#172C28]">
                         {dest.isActive ? 'Aktif' : 'Nonaktif'}

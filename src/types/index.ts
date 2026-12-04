@@ -135,6 +135,12 @@ export interface Route {
   isActive: boolean;
 }
 
+export type ActiveTripsCountStatus =
+  | 'ok'
+  | 'rls_denied'
+  | 'network_error'
+  | 'error';
+
 export interface Destination {
   id: string;
   name: string;
@@ -154,7 +160,9 @@ export interface Destination {
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
-  activeTripsCount: number;
+  activeTripsCount: number | null;
+  activeTripsCountStatus: ActiveTripsCountStatus;
+  activeTripsCountError: string | null;
   routes?: Route[];
 }
 

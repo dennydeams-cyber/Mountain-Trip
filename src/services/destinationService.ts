@@ -1,5 +1,10 @@
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import { Destination, Route, RouteDifficulty } from '../types';
+import {
+  ActiveTripsCountStatus,
+  Destination,
+  Route,
+  RouteDifficulty,
+} from '../types';
 import { routeService } from './routeService';
 
 export class DestinationServiceError extends Error {
@@ -66,7 +71,11 @@ function parseTextArray(value: unknown): string[] {
 function normalizeDestinationRow(
   row: Record<string, unknown>,
   routes: Route[] = [],
-  activeTripsCount = 0
+  activeTripsMeta: {
+    count: number | null;
+    status: ActiveTripsCountStatus;
+    error: string | null;
+  } = { count: 0, status: 'ok', error: null }
 ): Destination {
   return {
     id: String(row.id ?? ''),
@@ -87,9 +96,21 @@ function normalizeDestinationRow(
     createdBy: parseNullableText(row.created_by),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? ''),
-    activeTripsCount,
+    activeTripsCount: activeTripsMeta.count,
+    activeTripsCountStatus: activeTripsMeta.status,
+    activeTripsCountError: activeTripsMeta.error,
     routes,
   };
+}
+
+function isNetworkErrorMessage(lowerMessage: string): boolean {
+  return (
+    lowerMessage.includes('failed to fetch') ||
+    lowerMessage.includes('networkerror') ||
+    lowerMessage.includes('network request failed') ||
+    lowerMessage.includes('load failed') ||
+    lowerMessage.includes('fetcherror')
+  );
 }
 
 function mapDestinationDbError(
@@ -98,7 +119,18 @@ function mapDestinationDbError(
 ): DestinationServiceError {
   const lower = error.message.toLowerCase();
 
-  if (error.code === '23505' || lower.includes('duplicate key') || lower.includes('slug')) {
+  if (isNetworkErrorMessage(lower)) {
+    return new DestinationServiceError(
+      'Gagal terhubung ke server Supabase. Periksa koneksi internet Anda lalu coba lagi.',
+      'network_error'
+    );
+  }
+
+  if (
+    error.code === '23505' ||
+    lower.includes('duplicate key') ||
+    (lower.includes('unique') && lower.includes('slug'))
+  ) {
     return new DestinationServiceError(
       'Slug destinasi sudah digunakan. Gunakan slug lain yang unik.',
       'duplicate_slug'
@@ -160,6 +192,12 @@ function validateDestinationFields(
         'validation_error'
       );
     }
+    if (!/^[a-z0-9-]+$/.test(cleanSlug)) {
+      throw new DestinationServiceError(
+        'Slug destinasi hanya boleh berisi huruf kecil, angka, dan tanda hubung (-).',
+        'validation_error'
+      );
+    }
   }
 
   if (input.elevationM !== undefined && input.elevationM !== null) {
@@ -200,12 +238,18 @@ function validateDestinationFields(
   }
 }
 
+interface PublishedTripsCountResult {
+  counts: Map<string, number>;
+  status: ActiveTripsCountStatus;
+  error: string | null;
+}
+
 async function fetchPublishedTripsCountByDestination(
   routes: Route[]
-): Promise<Map<string, number>> {
+): Promise<PublishedTripsCountResult> {
   const countsByDestination = new Map<string, number>();
   if (routes.length === 0) {
-    return countsByDestination;
+    return { counts: countsByDestination, status: 'ok', error: null };
   }
 
   const client = requireSupabase();
@@ -215,45 +259,69 @@ async function fetchPublishedTripsCountByDestination(
   }
 
   const routeIds = Array.from(routeToDestination.keys());
-  const { data, error } = await client
-    .from('trips')
-    .select('route_id')
-    .in('route_id', routeIds)
-    .eq('publication_status', 'published');
+  try {
+    const { data, error } = await client
+      .from('trips')
+      .select('route_id')
+      .in('route_id', routeIds)
+      .eq('publication_status', 'published');
 
-  if (error) {
-    // Jika RLS tabel trips belum dibuka untuk role saat ini pada tahap migrasi Destination,
-    // kembalikan hitungan 0 agar daftar destinasi & rute tetap dapat ditampilkan.
-    const lower = error.message.toLowerCase();
-    if (
-      error.code === '42501' ||
-      lower.includes('permission') ||
-      lower.includes('row-level security')
-    ) {
-      return countsByDestination;
+    if (error) {
+      const lower = (error.message ?? '').toLowerCase();
+      if (isNetworkErrorMessage(lower)) {
+        return {
+          counts: countsByDestination,
+          status: 'network_error',
+          error: 'Koneksi ke Supabase gagal saat menghitung trip aktif.',
+        };
+      }
+      if (
+        error.code === '42501' ||
+        lower.includes('permission') ||
+        lower.includes('row-level security') ||
+        lower.includes('not authorized')
+      ) {
+        return {
+          counts: countsByDestination,
+          status: 'rls_denied',
+          error:
+            'Akses RLS tabel trips membatasi pembacaan jumlah trip aktif untuk peran saat ini.',
+        };
+      }
+      return {
+        counts: countsByDestination,
+        status: 'error',
+        error: error.message || 'Gagal menghitung trip aktif per destinasi.',
+      };
     }
-    throw new DestinationServiceError(
-      error.message || 'Gagal menghitung trip aktif per destinasi.',
-      error.code
-    );
-  }
 
-  if (!Array.isArray(data)) {
-    return countsByDestination;
-  }
-
-  for (const row of data) {
-    const routeId = String((row as Record<string, unknown>).route_id ?? '');
-    const destinationId = routeToDestination.get(routeId);
-    if (destinationId) {
-      countsByDestination.set(
-        destinationId,
-        (countsByDestination.get(destinationId) ?? 0) + 1
-      );
+    if (!Array.isArray(data)) {
+      return { counts: countsByDestination, status: 'ok', error: null };
     }
-  }
 
-  return countsByDestination;
+    for (const row of data) {
+      const routeId = String((row as Record<string, unknown>).route_id ?? '');
+      const destinationId = routeToDestination.get(routeId);
+      if (destinationId) {
+        countsByDestination.set(
+          destinationId,
+          (countsByDestination.get(destinationId) ?? 0) + 1
+        );
+      }
+    }
+
+    return { counts: countsByDestination, status: 'ok', error: null };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    const lower = message.toLowerCase();
+    return {
+      counts: countsByDestination,
+      status: isNetworkErrorMessage(lower) ? 'network_error' : 'error',
+      error: isNetworkErrorMessage(lower)
+        ? 'Koneksi ke Supabase gagal saat menghitung trip aktif.'
+        : message || 'Gagal menghitung trip aktif per destinasi.',
+    };
+  }
 }
 
 export const destinationService = {
@@ -297,14 +365,28 @@ export const destinationService = {
       routesByDestination.set(route.destinationId, list);
     }
 
-    const tripCountsByDestination = await fetchPublishedTripsCountByDestination(routes);
+    const tripsCountResult = await fetchPublishedTripsCountByDestination(routes);
 
     const mapped = data.map((row) => {
       const record = (row ?? {}) as Record<string, unknown>;
       const destId = String(record.id ?? '');
       const destRoutes = routesByDestination.get(destId) ?? [];
-      const activeTripsCount = tripCountsByDestination.get(destId) ?? 0;
-      return normalizeDestinationRow(record, destRoutes, activeTripsCount);
+      const activeTripsMeta =
+        destRoutes.length === 0
+          ? { count: 0, status: 'ok' as const, error: null }
+          : tripsCountResult.status === 'ok'
+            ? {
+                count: tripsCountResult.counts.get(destId) ?? 0,
+                status: 'ok' as const,
+                error: null,
+              }
+            : {
+                count: null,
+                status: tripsCountResult.status,
+                error: tripsCountResult.error,
+              };
+
+      return normalizeDestinationRow(record, destRoutes, activeTripsMeta);
     });
 
     if (difficulty === 'Semua') {
@@ -346,9 +428,23 @@ export const destinationService = {
     const record = data as Record<string, unknown>;
     const destId = String(record.id ?? '');
     const routes = await routeService.getRoutesByDestination(destId, { activeOnly });
-    const tripCounts = await fetchPublishedTripsCountByDestination(routes);
+    const tripsCountResult = await fetchPublishedTripsCountByDestination(routes);
+    const activeTripsMeta =
+      routes.length === 0
+        ? { count: 0, status: 'ok' as const, error: null }
+        : tripsCountResult.status === 'ok'
+          ? {
+              count: tripsCountResult.counts.get(destId) ?? 0,
+              status: 'ok' as const,
+              error: null,
+            }
+          : {
+              count: null,
+              status: tripsCountResult.status,
+              error: tripsCountResult.error,
+            };
 
-    return normalizeDestinationRow(record, routes, tripCounts.get(destId) ?? 0);
+    return normalizeDestinationRow(record, routes, activeTripsMeta);
   },
 
   async createDestination(input: DestinationInput): Promise<Destination> {
@@ -389,7 +485,11 @@ export const destinationService = {
       );
     }
 
-    return normalizeDestinationRow(data as Record<string, unknown>, [], 0);
+    return normalizeDestinationRow(data as Record<string, unknown>, [], {
+      count: 0,
+      status: 'ok',
+      error: null,
+    });
   },
 
   async updateDestination(
@@ -452,17 +552,42 @@ export const destinationService = {
       );
     }
 
-    const routes = await routeService
-      .getRoutesByDestination(cleanId, { activeOnly: false })
-      .catch(() => [] as Route[]);
-    const counts = await fetchPublishedTripsCountByDestination(routes).catch(
-      () => new Map<string, number>()
-    );
+    let routes: Route[] = [];
+    try {
+      routes = await routeService.getRoutesByDestination(cleanId, {
+        activeOnly: false,
+      });
+    } catch (routeErr) {
+      return normalizeDestinationRow(data as Record<string, unknown>, [], {
+        count: null,
+        status: 'error',
+        error:
+          routeErr instanceof Error
+            ? routeErr.message
+            : 'Gagal memuat rute untuk menghitung trip aktif.',
+      });
+    }
+
+    const tripsCountResult = await fetchPublishedTripsCountByDestination(routes);
+    const activeTripsMeta =
+      routes.length === 0
+        ? { count: 0, status: 'ok' as const, error: null }
+        : tripsCountResult.status === 'ok'
+          ? {
+              count: tripsCountResult.counts.get(cleanId) ?? 0,
+              status: 'ok' as const,
+              error: null,
+            }
+          : {
+              count: null,
+              status: tripsCountResult.status,
+              error: tripsCountResult.error,
+            };
 
     return normalizeDestinationRow(
       data as Record<string, unknown>,
       routes,
-      counts.get(cleanId) ?? 0
+      activeTripsMeta
     );
   },
 

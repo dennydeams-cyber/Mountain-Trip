@@ -156,6 +156,19 @@ function mapRouteDbError(
   const lower = error.message.toLowerCase();
 
   if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed') ||
+    lower.includes('load failed') ||
+    lower.includes('fetcherror')
+  ) {
+    return new RouteServiceError(
+      'Gagal terhubung ke server Supabase. Periksa koneksi internet Anda lalu coba lagi.',
+      'network_error'
+    );
+  }
+
+  if (
     error.code === '42501' ||
     lower.includes('permission') ||
     lower.includes('row-level security') ||

@@ -4,8 +4,8 @@ import { PRESET_MOUNTAIN_IMAGES } from '../../data/previewData';
 import { TripInput } from '../../services/tripService';
 import {
   AdminGuideRecord,
-  Destination,
   DifficultyLevel,
+  PreviewDestination,
   Trip,
   TripPublicationStatus,
   TripType,
@@ -15,7 +15,7 @@ interface TripFormModalProps {
   isOpen: boolean;
   editingTrip: Trip | null;
   editingGuideName?: string;
-  destinations: Destination[];
+  destinations: PreviewDestination[];
   guides: AdminGuideRecord[];
   guidesError?: string | null;
   onClose: () => void;
@@ -314,8 +314,7 @@ export function TripFormModal({
               >
                 {destinations.map((dest) => (
                   <option key={dest.id} value={dest.id}>
-                    {dest.name}
-                    {dest.province ? ` (${dest.province})` : ''}
+                    {dest.name} ({dest.province})
                     {!dest.isActive ? ' [Nonaktif]' : ''}
                   </option>
                 ))}

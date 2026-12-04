@@ -4,7 +4,7 @@ import { TripInput, tripService } from '../../services/tripService';
 import {
   AdminGuideRecord,
   AdminTripSummary,
-  Destination,
+  PreviewDestination,
   Trip,
   TripPublicationStatus,
 } from '../../types';
@@ -16,7 +16,7 @@ import { TripFormModal } from './TripFormModal';
 
 interface TripManagementSectionProps {
   trips: AdminTripSummary[];
-  destinations: Destination[];
+  destinations: PreviewDestination[];
   guides: AdminGuideRecord[];
   guidesError?: string | null;
   onRefresh: () => Promise<void>;

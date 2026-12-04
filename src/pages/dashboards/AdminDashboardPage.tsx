@@ -18,7 +18,12 @@ import { destinationService } from '../../services/destinationService';
 import { guideService } from '../../services/guideService';
 import { previewStore } from '../../services/previewStore';
 import { tripService } from '../../services/tripService';
-import { AdminGuideRecord, AdminTripSummary, Destination } from '../../types';
+import {
+  AdminGuideRecord,
+  AdminTripSummary,
+  Destination,
+  PreviewDestination,
+} from '../../types';
 
 export type AdminDashboardSection =
   | 'trips'
@@ -65,6 +70,9 @@ export function AdminDashboardPage({
   const [adminGuidesCount, setAdminGuidesCount] = useState<number | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [destinationsError, setDestinationsError] = useState<string | null>(null);
+  const [previewDestinations, setPreviewDestinations] = useState<PreviewDestination[]>(
+    () => previewStore.getDestinations()
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -143,6 +151,7 @@ export function AdminDashboardPage({
       setAdminTrips(tripsData);
       setDestinations(destinationsResult.data);
       setDestinationsError(destinationsResult.error);
+      setPreviewDestinations(previewStore.getDestinations());
       setAdminGuides(resolvedGuides);
       setAdminGuidesError(adminGuidesResult.error);
       setAdminGuidesCount(
@@ -230,8 +239,9 @@ export function AdminDashboardPage({
             <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
               <p className="text-xs text-[#343C39]">Destinasi Gunung</p>
               <p className="mt-2 font-display text-2xl font-bold tabular-nums text-[#172C28]">
-                {destinations.filter((d) => d.isActive).length} aktif /{' '}
-                {destinations.length}
+                {destinationsError
+                  ? '-'
+                  : `${destinations.filter((d) => d.isActive).length} aktif / ${destinations.length}`}
               </p>
             </div>
             <div className="rounded-xl border border-[#172C28]/12 bg-[#FAF9F5] p-5">
@@ -245,7 +255,7 @@ export function AdminDashboardPage({
           {activeSection === 'trips' && (
             <TripManagementSection
               trips={adminTrips}
-              destinations={destinations}
+              destinations={previewDestinations}
               guides={adminGuides}
               guidesError={adminGuidesError}
               onRefresh={loadAdminData}

@@ -103,6 +103,10 @@ export function TripSearchBar({
             className="h-11 w-full rounded-lg border border-[#172C28]/15 bg-[#F5F3ED] px-3 text-sm text-[#172C28] focus:border-[#172C28] focus:outline-none"
           >
             <option value="">Semua Destinasi</option>
+            {destination &&
+              !destinations.some((dest) => dest.name === destination) && (
+                <option value={destination}>{destination}</option>
+              )}
             {destinations.map((dest) => (
               <option key={dest.id} value={dest.name}>
                 {dest.name}

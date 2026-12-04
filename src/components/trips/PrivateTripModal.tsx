@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { MessageCircle, X } from 'lucide-react';
 import { Destination } from '../../types';
 import { buildWhatsAppUrl } from '../../utils/whatsapp';
@@ -16,15 +16,31 @@ export function PrivateTripModal({
   destinations,
   defaultDestination,
 }: PrivateTripModalProps) {
-  const initialDestination =
-    defaultDestination ?? destinations[0]?.name ?? 'Gunung Rinjani';
-
   const [name, setName] = useState('');
-  const [destination, setDestination] = useState(initialDestination);
+  const [destination, setDestination] = useState(
+    defaultDestination ?? destinations[0]?.name ?? ''
+  );
   const [participants, setParticipants] = useState('4');
   const [preferredDate, setPreferredDate] = useState('');
   const [notes, setNotes] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (defaultDestination) {
+      setDestination(defaultDestination);
+      return;
+    }
+    if (destinations.length === 0) {
+      setDestination('');
+      return;
+    }
+    setDestination((current) =>
+      destinations.some((d) => d.name === current)
+        ? current
+        : destinations[0].name
+    );
+  }, [isOpen, defaultDestination, destinations]);
 
   if (!isOpen) return null;
 
@@ -39,7 +55,7 @@ export function PrivateTripModal({
     const summaryMessage = [
       'Halo Tim MOUNTAIN TRIP, saya ingin konsultasi Private Trip (Pratinjau):',
       `- Nama: ${name.trim()}`,
-      `- Tujuan: ${destination}`,
+      `- Tujuan: ${destination || 'Belum ditentukan'}`,
       `- Perkiraan Peserta: ${participants} orang`,
       `- Rencana Tanggal: ${preferredDate || 'Fleksibel'}`,
       notes.trim() ? `- Catatan: ${notes.trim()}` : '',
@@ -119,11 +135,15 @@ export function PrivateTripModal({
                 onChange={(e) => setDestination(e.target.value)}
                 className="h-11 w-full rounded-lg border border-[#172C28]/15 bg-[#FAF9F5] px-3 text-sm text-[#172C28] focus:border-[#172C28] focus:outline-none"
               >
-                {destinations.map((dest) => (
-                  <option key={dest.id} value={dest.name}>
-                    {dest.name}
-                  </option>
-                ))}
+                {destinations.length === 0 ? (
+                  <option value="">Belum ada destinasi aktif (tulis di catatan)</option>
+                ) : (
+                  destinations.map((dest) => (
+                    <option key={dest.id} value={dest.name}>
+                      {dest.name}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 

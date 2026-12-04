@@ -254,77 +254,113 @@ export function HomePage() {
               />
             ) : (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-                {photoDestinations.map((dest, idx) => (
-                  <Link
-                    key={dest.id}
-                    to={`/trips?destination=${encodeURIComponent(dest.name)}`}
-                    className={`group relative overflow-hidden rounded-xl border border-[#172C28]/12 bg-[#172C28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28] ${
-                      idx === 0
+                {photoDestinations.map((dest, idx) => {
+                  const photoColClass =
+                    photoDestinations.length === 1
+                      ? 'aspect-[16/9] md:col-span-12'
+                      : photoDestinations.length === 2
                         ? 'aspect-[16/10] md:col-span-6'
-                        : 'aspect-[4/3] md:col-span-3 md:aspect-auto'
-                    }`}
-                  >
-                    {dest.imageUrl ? (
-                      <SafeImage
-                        key={dest.imageUrl ?? dest.id}
-                        src={dest.imageUrl}
-                        alt={dest.name}
-                        fallbackTitle={dest.name}
-                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <TopographicGraphic
-                        elevationMeters={dest.elevationM}
-                        label={dest.name}
-                        province={dest.province ?? dest.region}
-                      />
-                    )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#172C28]/90 via-[#172C28]/30 to-transparent" />
-                    <div className="absolute inset-x-0 bottom-0 p-5 text-[#F5F3ED]">
-                      <div className="flex items-center gap-2 text-xs text-[#D9A86C]">
-                        <span>{dest.province ?? dest.region ?? 'Indonesia'}</span>
-                        {dest.elevationM !== null && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="tabular-nums">
-                              {dest.elevationM.toLocaleString('id-ID')} mdpl
-                            </span>
-                          </>
-                        )}
-                      </div>
-                      <h3 className="mt-1 font-display text-xl font-bold tracking-tight">
-                        {dest.name}
-                      </h3>
-                      <p className="mt-1 text-xs text-[#F5F3ED]/80">
-                        {summarizeRouteDifficulties(dest.routes)} · {dest.activeTripsCount}{' '}
-                        jadwal
-                      </p>
-                    </div>
-                  </Link>
-                ))}
+                        : idx === 0
+                          ? 'aspect-[16/10] md:col-span-6'
+                          : 'aspect-[4/3] md:col-span-3 md:aspect-auto';
 
-                {contourDestinations.map((dest) => (
-                  <Link
-                    key={dest.id}
-                    to={`/trips?destination=${encodeURIComponent(dest.name)}`}
-                    className="group overflow-hidden rounded-xl border border-[#172C28]/15 transition-colors duration-150 hover:border-[#D9A86C] md:col-span-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28]"
-                  >
-                    <div className="flex h-full flex-col justify-between bg-[#172C28]">
-                      <TopographicGraphic
-                        elevationMeters={dest.elevationM}
-                        label={dest.name}
-                        province={dest.province ?? dest.region}
-                      />
-                      <div className="flex items-center justify-between border-t border-[#F5F3ED]/10 bg-[#172C28] px-6 py-3.5 text-xs text-[#F5F3ED]/80">
-                        <span>{summarizeRouteDifficulties(dest.routes)}</span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-[#D9A86C]">
-                          Lihat jadwal
-                          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                        </span>
+                  return (
+                    <Link
+                      key={dest.id}
+                      to={`/trips?destination=${encodeURIComponent(dest.name)}`}
+                      className={`group relative overflow-hidden rounded-xl border border-[#172C28]/12 bg-[#172C28] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28] ${photoColClass}`}
+                    >
+                      {dest.imageUrl ? (
+                        <>
+                          <SafeImage
+                            key={dest.imageUrl ?? dest.id}
+                            src={dest.imageUrl}
+                            alt={dest.name}
+                            fallbackTitle={dest.name}
+                            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+                          />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#172C28]/90 via-[#172C28]/30 to-transparent" />
+                          <div className="absolute inset-x-0 bottom-0 p-5 text-[#F5F3ED]">
+                            <div className="flex items-center gap-2 text-xs text-[#D9A86C]">
+                              <span>{dest.province ?? dest.region ?? 'Indonesia'}</span>
+                              {dest.elevationM !== null && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="tabular-nums">
+                                    {dest.elevationM.toLocaleString('id-ID')} mdpl
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <h3 className="mt-1 font-display text-xl font-bold tracking-tight">
+                              {dest.name}
+                            </h3>
+                            <p className="mt-1 text-xs text-[#F5F3ED]/80">
+                              {summarizeRouteDifficulties(dest.routes)} ·{' '}
+                              {dest.activeTripsCountStatus === 'ok' &&
+                              dest.activeTripsCount !== null
+                                ? `${dest.activeTripsCount} jadwal`
+                                : 'Jadwal tidak tersedia'}
+                            </p>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex h-full flex-col justify-between bg-[#172C28]">
+                          <TopographicGraphic
+                            elevationMeters={dest.elevationM}
+                            label={dest.name}
+                            province={dest.province ?? dest.region}
+                          />
+                          <div className="flex items-center justify-between border-t border-[#F5F3ED]/10 bg-[#172C28] px-6 py-3.5 text-xs text-[#F5F3ED]/80">
+                            <span>
+                              {summarizeRouteDifficulties(dest.routes)} ·{' '}
+                              {dest.activeTripsCountStatus === 'ok' &&
+                              dest.activeTripsCount !== null
+                                ? `${dest.activeTripsCount} jadwal`
+                                : 'Jadwal tidak tersedia'}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-[#D9A86C]">
+                              Lihat jadwal
+                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </Link>
+                  );
+                })}
+
+                {contourDestinations.map((dest) => {
+                  const contourColClass =
+                    contourDestinations.length === 1
+                      ? 'md:col-span-12'
+                      : contourDestinations.length === 2
+                        ? 'md:col-span-6'
+                        : 'md:col-span-4';
+
+                  return (
+                    <Link
+                      key={dest.id}
+                      to={`/trips?destination=${encodeURIComponent(dest.name)}`}
+                      className={`group overflow-hidden rounded-xl border border-[#172C28]/15 transition-colors duration-150 hover:border-[#D9A86C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#172C28] ${contourColClass}`}
+                    >
+                      <div className="flex h-full flex-col justify-between bg-[#172C28]">
+                        <TopographicGraphic
+                          elevationMeters={dest.elevationM}
+                          label={dest.name}
+                          province={dest.province ?? dest.region}
+                        />
+                        <div className="flex items-center justify-between border-t border-[#F5F3ED]/10 bg-[#172C28] px-6 py-3.5 text-xs text-[#F5F3ED]/80">
+                          <span>{summarizeRouteDifficulties(dest.routes)}</span>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[#D9A86C]">
+                            Lihat jadwal
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
-                ))}
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>

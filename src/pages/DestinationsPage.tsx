@@ -10,6 +10,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { destinationService } from '../services/destinationService';
 import {
   extractRouteTrailheads,
+  formatRouteDifficulty,
   ROUTE_DIFFICULTY_LABELS,
   summarizeRouteDifficulties,
 } from '../services/routeService';
@@ -60,7 +61,7 @@ export function DestinationsPage() {
           <SectionHeader
             kicker="Direktori Pegunungan Nusantara"
             title="Destinasi Pendakian"
-            description="Pelajari karakteristik jalur, ketinggian puncak, tingkat kesulitan rute, serta pintu masuk resmi setiap gunung."
+            description="Pelajari karakteristik jalur, ketinggian puncak, daftar rute beserta tingkat kesulitannya, serta pintu masuk resmi setiap gunung."
           />
 
           <div className="mt-6 flex w-fit flex-wrap items-center gap-1 rounded-lg border border-[#172C28]/12 bg-[#F5F3ED] p-1">
@@ -128,8 +129,9 @@ export function DestinationsPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {destinations.map((dest) => {
-              const trailheads = extractRouteTrailheads(dest.routes);
-              const difficultySummary = summarizeRouteDifficulties(dest.routes);
+              const activeRoutes = (dest.routes ?? []).filter((r) => r.isActive);
+              const trailheads = extractRouteTrailheads(activeRoutes);
+              const difficultySummary = summarizeRouteDifficulties(activeRoutes);
               const locationLabel = dest.province ?? dest.region ?? 'Indonesia';
               const metricsParts = [
                 dest.hikingDistanceKm !== null ? `${dest.hikingDistanceKm} km` : null,
@@ -190,7 +192,7 @@ export function DestinationsPage() {
                         </p>
                         <p>
                           <span className="font-medium text-[#172C28]">
-                            Tingkat Medan Rute:
+                            Ringkasan Medan:
                           </span>{' '}
                           {difficultySummary}
                         </p>
@@ -201,6 +203,39 @@ export function DestinationsPage() {
                             </span>{' '}
                             {metricsParts.join(' · ')}
                           </p>
+                        )}
+                      </div>
+
+                      <div className="mt-3 rounded-lg border border-[#172C28]/10 bg-[#F5F3ED] p-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#343C39]">
+                          Daftar Rute ({activeRoutes.length})
+                        </p>
+                        {activeRoutes.length === 0 ? (
+                          <p className="mt-1 text-xs text-[#343C39]">
+                            Belum ada rute aktif terdaftar.
+                          </p>
+                        ) : (
+                          <ul className="mt-1.5 space-y-1.5 text-xs">
+                            {activeRoutes.map((route) => (
+                              <li
+                                key={route.id}
+                                className="flex items-start justify-between gap-2"
+                              >
+                                <span className="font-medium text-[#172C28]">
+                                  {route.name}
+                                  {route.trailhead ? (
+                                    <span className="font-normal text-[#343C39]">
+                                      {' '}
+                                      ({route.trailhead})
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <span className="shrink-0 font-semibold text-[#C28F51]">
+                                  {formatRouteDifficulty(route.difficulty)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
                         )}
                       </div>
                     </div>
