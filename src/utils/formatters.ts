@@ -63,3 +63,36 @@ export function formatJoinedDateID(timestamp: string): string {
   }).format(parsed);
 }
 
+export function formatDateTimeID(
+  timestamp: string | null | undefined,
+  emptyLabel = 'Tidak dibatasi'
+): string {
+  if (!timestamp) return emptyLabel;
+  const trimmed = timestamp.trim();
+  if (!trimmed) return emptyLabel;
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return formatDateID(trimmed);
+  }
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return trimmed;
+  }
+
+  const datePart = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(parsed);
+  const timePart = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(parsed);
+
+  return `${datePart}, ${timePart} WIB`;
+}
+

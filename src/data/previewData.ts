@@ -702,7 +702,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 10,
     availableSlots: 3,
     bookingDeadline: '2026-11-30',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-01',
@@ -713,7 +713,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 10,
     availableSlots: 4,
     bookingDeadline: '2027-04-11',
-    status: 'open',
+    status: 'scheduled',
     scheduleLabel: 'Batch 1 · Sembalun – Torean',
   },
   {
@@ -725,7 +725,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 8,
     availableSlots: 6,
     bookingDeadline: '2027-04-12',
-    status: 'open',
+    status: 'scheduled',
     scheduleLabel: 'Batch 2 · Kelompok Kecil VIP',
   },
   {
@@ -737,7 +737,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 10,
     availableSlots: 0,
     bookingDeadline: '2027-04-18',
-    status: 'full',
+    status: 'scheduled',
   },
   {
     id: 'dep-01b',
@@ -748,7 +748,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 10,
     availableSlots: 7,
     bookingDeadline: '2027-05-15',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-02',
@@ -759,7 +759,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 8,
     availableSlots: 3,
     bookingDeadline: '2027-05-05',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-02-full',
@@ -770,7 +770,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 8,
     availableSlots: 0,
     bookingDeadline: '2027-05-20',
-    status: 'full',
+    status: 'scheduled',
   },
   {
     id: 'dep-03',
@@ -781,7 +781,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 12,
     availableSlots: 6,
     bookingDeadline: '2027-03-30',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-03b',
@@ -792,7 +792,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 12,
     availableSlots: 9,
     bookingDeadline: '2027-04-13',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-04',
@@ -803,7 +803,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 6,
     availableSlots: 6,
     bookingDeadline: '2027-05-01',
-    status: 'flexible',
+    status: 'scheduled',
     scheduleLabel: 'Fleksibel (Sesuai Permintaan)',
   },
   {
@@ -815,7 +815,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 8,
     availableSlots: 5,
     bookingDeadline: '2027-06-01',
-    status: 'open',
+    status: 'scheduled',
   },
   {
     id: 'dep-06',
@@ -826,7 +826,7 @@ export const PREVIEW_TRIP_DEPARTURES: TripDeparture[] = [
     maxParticipants: 8,
     availableSlots: 8,
     bookingDeadline: '2027-04-17',
-    status: 'flexible',
+    status: 'scheduled',
     scheduleLabel: 'Fleksibel (Setiap Akhir Pekan)',
   },
 ];

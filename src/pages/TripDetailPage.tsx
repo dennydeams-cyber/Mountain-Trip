@@ -29,8 +29,8 @@ import {
 } from '../services/tripService';
 import { TripDetailData } from '../types';
 import {
-  formatDateID,
   formatDateRangeID,
+  formatDateTimeID,
   formatRupiah,
 } from '../utils/formatters';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
@@ -621,7 +621,7 @@ export function TripDetailPage() {
                       )}
                     </p>
                     <p className="mt-1 tabular-nums text-[#343C39]">
-                      Batas booking: {formatDateID(activeDeparture.bookingDeadline)} ·{' '}
+                      Batas booking: {formatDateTimeID(activeDeparture.bookingDeadline)} ·{' '}
                       {activeDeparture.availableSlots !== null
                         ? `${activeDeparture.availableSlots} slot tersisa`
                         : `Kuota maks ${activeDeparture.maxParticipants} peserta`}

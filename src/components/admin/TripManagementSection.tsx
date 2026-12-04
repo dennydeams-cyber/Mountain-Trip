@@ -74,16 +74,44 @@ export function TripManagementSection({
   async function handleSaveTrip(
     input: TripSaveInput,
     editingTripId?: string,
-    removedOldStoragePaths: string[] = []
+    removedOldStoragePaths: string[] = [],
+    onCommitted?: (committedTripId: string) => void
   ) {
-    if (editingTripId) {
-      await tripService.updateTrip(editingTripId, input, removedOldStoragePaths);
-      onNotify('Informasi trip berhasil diperbarui di Supabase.', 'success');
-    } else {
-      await tripService.createTrip(input);
-      onNotify('Trip baru berhasil disimpan ke database Supabase.', 'success');
+    const result = editingTripId
+      ? await tripService.updateTrip(editingTripId, input, removedOldStoragePaths)
+      : await tripService.createTrip(input);
+
+    onCommitted?.(result.tripId);
+
+    try {
+      await onRefresh();
+      if (result.refreshError) {
+        onNotify(
+          `${
+            editingTripId
+              ? 'Perubahan trip berhasil disimpan di Supabase'
+              : 'Trip baru berhasil disimpan ke database Supabase'
+          }, namun detail terbaru belum sepenuhnya termuat (${result.refreshError}).`,
+          'info'
+        );
+      } else {
+        onNotify(
+          editingTripId
+            ? 'Informasi trip berhasil diperbarui di Supabase.'
+            : 'Trip baru berhasil disimpan ke database Supabase.',
+          'success'
+        );
+      }
+    } catch (refreshErr) {
+      const refreshMsg =
+        refreshErr instanceof Error
+          ? refreshErr.message
+          : 'Gagal menyegarkan daftar trip dari Supabase.';
+      onNotify(
+        `Trip berhasil disimpan ke Supabase, namun gagal menyegarkan daftar tampilan (${refreshMsg}).`,
+        'info'
+      );
     }
-    await onRefresh();
   }
 
   async function handleConfirmDelete() {

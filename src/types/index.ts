@@ -11,12 +11,7 @@ export type TripPublicationStatus =
   | 'rejected'
   | 'suspended';
 
-export type DepartureStatus =
-  | 'open'
-  | 'full'
-  | 'closed'
-  | 'cancelled'
-  | 'flexible';
+export type DepartureStatus = 'scheduled' | 'cancelled' | 'completed';
 
 export type UserRole = 'customer' | 'guide' | 'admin' | 'owner';
 
@@ -319,7 +314,7 @@ export interface TripDeparture {
   pricePerPerson: number;
   maxParticipants: number;
   availableSlots: number | null;
-  bookingDeadline: string;
+  bookingDeadline: string | null;
   status: DepartureStatus;
   createdAt?: string;
   updatedAt?: string;

@@ -1,9 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  getTodayJakartaISO,
+  isBookingDeadlinePassed,
+} from '../../services/departureService';
 import { TripDeparture } from '../../types';
 import {
   formatDateID,
   formatDateRangeID,
+  formatDateTimeID,
   formatRupiah,
 } from '../../utils/formatters';
 
@@ -30,14 +35,6 @@ const MONTH_NAMES_ID = [
 
 const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-function getTodayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function getInitialMonthDate(
   departures: TripDeparture[],
   selectedDepartureId: string
@@ -48,53 +45,60 @@ function getInitialMonthDate(
     const [y, m] = reference.startDate.split('-').map(Number);
     return { year: y, month: m - 1 };
   }
-  const now = new Date();
-  return { year: now.getFullYear(), month: now.getMonth() };
+  const [y, m] = getTodayJakartaISO().split('-').map(Number);
+  return { year: y, month: m - 1 };
 }
 
 export function isDepartureBookable(
   dep: TripDeparture,
-  todayISO: string = getTodayISO()
+  todayISO: string = getTodayJakartaISO(),
+  nowMs: number = Date.now()
 ): boolean {
-  if (dep.status !== 'open' && dep.status !== 'flexible') return false;
+  if (dep.status !== 'scheduled') return false;
   if (dep.availableSlots !== null && dep.availableSlots <= 0) return false;
-  if (dep.bookingDeadline < todayISO) return false;
+  if (dep.startDate < todayISO) return false;
+  if (isBookingDeadlinePassed(dep.bookingDeadline, nowMs)) return false;
   return true;
 }
 
 export function getDepartureStatusInfo(
   dep: TripDeparture,
-  todayISO: string = getTodayISO()
+  todayISO: string = getTodayJakartaISO(),
+  nowMs: number = Date.now()
 ): { label: string; isBookable: boolean } {
   if (dep.status === 'cancelled') {
     return { label: 'Dibatalkan', isBookable: false };
   }
-  if (dep.status === 'closed') {
-    return { label: 'Ditutup', isBookable: false };
+  if (dep.status === 'completed') {
+    return { label: 'Selesai', isBookable: false };
   }
-  if (
-    dep.status === 'full' ||
-    (dep.availableSlots !== null && dep.availableSlots <= 0)
-  ) {
+  if (dep.availableSlots !== null && dep.availableSlots <= 0) {
     return { label: 'Penuh', isBookable: false };
   }
-  if (dep.bookingDeadline < todayISO) {
-    return { label: 'Melewati Batas Booking', isBookable: false };
+  if (dep.startDate < todayISO) {
+    return { label: 'Tanggal Terlewat', isBookable: false };
   }
-  if (dep.status === 'flexible') {
-    return { label: 'Jadwal Fleksibel (Tersedia)', isBookable: true };
+  if (isBookingDeadlinePassed(dep.bookingDeadline, nowMs)) {
+    return { label: 'Melewati Batas Booking', isBookable: false };
   }
   return { label: 'Tersedia', isBookable: true };
 }
 
-type DateCellState = 'none' | 'available' | 'full' | 'expired' | 'closed';
+type DateCellState =
+  | 'none'
+  | 'available'
+  | 'full'
+  | 'expired'
+  | 'completed'
+  | 'cancelled';
 
 export function DepartureCalendar({
   departures,
   selectedDepartureId,
   onSelectDeparture,
 }: DepartureCalendarProps) {
-  const todayISO = useMemo(() => getTodayISO(), []);
+  const todayISO = useMemo(() => getTodayJakartaISO(), []);
+  const nowMs = useMemo(() => Date.now(), []);
   const initialMonth = useMemo(
     () => getInitialMonthDate(departures, selectedDepartureId),
     [departures, selectedDepartureId]
@@ -130,8 +134,11 @@ export function DepartureCalendar({
   }, [departures, selectedDate]);
 
   const nearestAvailableDeparture = useMemo(
-    () => departures.find((d) => isDepartureBookable(d, todayISO)) ?? departures[0],
-    [departures, todayISO]
+    () =>
+      departures.find((d) => isDepartureBookable(d, todayISO, nowMs)) ??
+      departures.find((d) => d.status === 'scheduled') ??
+      departures[0],
+    [departures, todayISO, nowMs]
   );
 
   function goToPrevMonth() {
@@ -157,7 +164,7 @@ export function DepartureCalendar({
     const [y, m] = nearestAvailableDeparture.startDate.split('-').map(Number);
     setViewYear(y);
     setViewMonth(m - 1);
-    if (isDepartureBookable(nearestAvailableDeparture, todayISO)) {
+    if (isDepartureBookable(nearestAvailableDeparture, todayISO, nowMs)) {
       onSelectDeparture(nearestAvailableDeparture.id);
     }
   }
@@ -179,23 +186,36 @@ export function DepartureCalendar({
   function getDateState(dateISO: string): DateCellState {
     const list = departuresByDate.get(dateISO);
     if (!list || list.length === 0) return 'none';
-    if (list.some((d) => isDepartureBookable(d, todayISO))) return 'available';
+    if (list.some((d) => isDepartureBookable(d, todayISO, nowMs))) return 'available';
     if (
       list.some(
         (d) =>
-          d.status === 'full' ||
-          (d.availableSlots !== null && d.availableSlots <= 0)
+          d.status === 'scheduled' &&
+          d.availableSlots !== null &&
+          d.availableSlots <= 0
       )
     ) {
       return 'full';
     }
-    if (list.some((d) => d.bookingDeadline < todayISO)) return 'expired';
-    return 'closed';
+    if (
+      list.some(
+        (d) =>
+          d.status === 'scheduled' &&
+          (d.startDate < todayISO ||
+            isBookingDeadlinePassed(d.bookingDeadline, nowMs))
+      )
+    ) {
+      return 'expired';
+    }
+    if (list.some((d) => d.status === 'completed')) return 'completed';
+    return 'cancelled';
   }
 
   function handleSelectDate(dateISO: string) {
     const list = departuresByDate.get(dateISO) ?? [];
-    const firstBookable = list.find((d) => isDepartureBookable(d, todayISO));
+    const firstBookable = list.find((d) =>
+      isDepartureBookable(d, todayISO, nowMs)
+    );
     if (firstBookable) {
       onSelectDeparture(firstBookable.id);
     }
@@ -277,10 +297,14 @@ export function DepartureCalendar({
               buttonStyle =
                 'border-[#172C28]/10 bg-[#F5F3ED]/60 text-[#343C39]/45 line-through cursor-not-allowed';
               statusSubtext = 'Lewat';
-            } else if (state === 'closed') {
+            } else if (state === 'completed') {
               buttonStyle =
-                'border-[#172C28]/10 bg-[#F5F3ED]/60 text-[#343C39]/45 cursor-not-allowed';
-              statusSubtext = 'Tutup';
+                'border-[#172C28]/15 bg-[#F5F3ED]/75 text-[#343C39]/65 cursor-not-allowed';
+              statusSubtext = 'Selesai';
+            } else if (state === 'cancelled') {
+              buttonStyle =
+                'border-red-900/15 bg-red-50/40 text-red-900/55 line-through cursor-not-allowed';
+              statusSubtext = 'Batal';
             }
 
             return (
@@ -327,12 +351,12 @@ export function DepartureCalendar({
             Dipilih
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm border border-[#D9A86C] bg-[#FAF9F5]" />
-            Penuh
+            <span className="h-2.5 w-2.5 rounded-sm border border-[#172C28]/15 bg-[#F5F3ED]/75" />
+            Lewat Batas / Selesai
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm border border-[#172C28]/15 bg-[#F5F3ED]/60" />
-            Lewat Batas / Tutup
+            <span className="h-2.5 w-2.5 rounded-sm border border-red-900/20 bg-red-50/60" />
+            Dibatalkan
           </span>
         </div>
       </div>
@@ -374,7 +398,7 @@ export function DepartureCalendar({
               </p>
               <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {schedulesOnSelectedDate.map((dep) => {
-                  const statusInfo = getDepartureStatusInfo(dep, todayISO);
+                  const statusInfo = getDepartureStatusInfo(dep, todayISO, nowMs);
                   const isCurrent = dep.id === selectedDeparture.id;
                   return (
                     <button
@@ -412,7 +436,11 @@ export function DepartureCalendar({
 
           {/* Selected Departure Metadata Grid */}
           {(() => {
-            const statusInfo = getDepartureStatusInfo(selectedDeparture, todayISO);
+            const statusInfo = getDepartureStatusInfo(
+              selectedDeparture,
+              todayISO,
+              nowMs
+            );
             return (
               <div className="rounded-lg border border-[#172C28]/12 bg-[#F5F3ED] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#172C28]/10 pb-3">
@@ -466,7 +494,7 @@ export function DepartureCalendar({
                   <div>
                     <dt className="text-[#343C39]">Booking Deadline</dt>
                     <dd className="mt-0.5 font-medium tabular-nums text-[#172C28]">
-                      {formatDateID(selectedDeparture.bookingDeadline)}
+                      {formatDateTimeID(selectedDeparture.bookingDeadline)}
                     </dd>
                   </div>
                   <div>

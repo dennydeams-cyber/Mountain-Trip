@@ -10,7 +10,6 @@ import {
   AdminGuideRecord,
   AdminTripSummary,
   DashboardPreviewBooking,
-  DepartureStatus,
   GuideTripSummary,
   PublicGuideRecord,
   Route,
@@ -29,6 +28,12 @@ import {
   UserProfile,
 } from '../types';
 import { formatDateID, formatDateRangeID } from '../utils/formatters';
+import {
+  departureService,
+  getTodayJakartaISO,
+  isBookingDeadlinePassed,
+  normalizeTripDepartureRow,
+} from './departureService';
 import { guideService } from './guideService';
 import { previewStore } from './previewStore';
 import { normalizeRouteRow } from './routeService';
@@ -93,6 +98,12 @@ export interface TripSaveInput {
   media: TripMediaInput[];
 }
 
+export interface TripSaveResult {
+  tripId: string;
+  trip: Trip | null;
+  refreshError: string | null;
+}
+
 export const TRIP_TYPE_OPTIONS: Array<{ value: TripType; label: string }> = [
   { value: 'open_trip', label: 'Open Trip' },
   { value: 'private_trip', label: 'Private Trip' },
@@ -117,14 +128,6 @@ const VALID_PUBLICATION_STATUSES = new Set<TripPublicationStatus>([
   'published',
   'rejected',
   'suspended',
-]);
-
-const VALID_DEPARTURE_STATUSES = new Set<DepartureStatus>([
-  'open',
-  'full',
-  'closed',
-  'cancelled',
-  'flexible',
 ]);
 
 const TRIP_IMAGES_BUCKET = 'trip-images';
@@ -187,11 +190,6 @@ export function formatTripType(value: TripType | string | null | undefined): str
 function normalizePublicationStatus(value: unknown): TripPublicationStatus {
   const clean = String(value ?? 'draft').trim().toLowerCase() as TripPublicationStatus;
   return VALID_PUBLICATION_STATUSES.has(clean) ? clean : 'draft';
-}
-
-function normalizeDepartureStatus(value: unknown): DepartureStatus {
-  const clean = String(value ?? 'closed').trim().toLowerCase() as DepartureStatus;
-  return VALID_DEPARTURE_STATUSES.has(clean) ? clean : 'closed';
 }
 
 function parseNullableText(value: unknown): string | null {
@@ -295,22 +293,6 @@ function normalizeTripMediaRow(row: Record<string, unknown>): TripMediaItem {
   };
 }
 
-function normalizeTripDepartureRow(row: Record<string, unknown>): TripDeparture {
-  return {
-    id: String(row.id ?? ''),
-    tripId: String(row.trip_id ?? ''),
-    startDate: String(row.start_date ?? ''),
-    endDate: String(row.end_date ?? ''),
-    pricePerPerson: Number(row.price_per_person ?? 0) || 0,
-    maxParticipants: Math.max(1, Number(row.max_participants ?? 1) || 1),
-    availableSlots: null,
-    bookingDeadline: String(row.booking_deadline ?? ''),
-    status: normalizeDepartureStatus(row.status),
-    createdAt: parseNullableText(row.created_at) ?? undefined,
-    updatedAt: parseNullableText(row.updated_at) ?? undefined,
-  };
-}
-
 function formatDurationDaysLabel(days: number): string {
   const safeDays = Math.max(1, Math.round(days));
   return safeDays > 1 ? `${safeDays} Hari ${safeDays - 1} Malam` : '1 Hari';
@@ -348,22 +330,13 @@ function deriveDurationLabel(
   return 'Durasi sesuai jadwal';
 }
 
-function getTodayISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function pickNextBookableOrUpcomingDeparture(
   departures: TripDeparture[],
   preferredMonth?: string
 ): TripDeparture | null {
-  const todayISO = getTodayISO();
-  const active = departures.filter(
-    (dep) => dep.status !== 'cancelled' && dep.status !== 'closed'
-  );
+  const todayISO = getTodayJakartaISO();
+  const nowMs = Date.now();
+  const active = departures.filter((dep) => dep.status === 'scheduled');
   if (active.length === 0) return null;
 
   const upcoming = active.filter((dep) => dep.startDate >= todayISO);
@@ -377,10 +350,9 @@ function pickNextBookableOrUpcomingDeparture(
   return (
     pool.find(
       (dep) =>
-        (dep.status === 'open' || dep.status === 'flexible') &&
-        dep.bookingDeadline >= todayISO
+        dep.startDate >= todayISO &&
+        !isBookingDeadlinePassed(dep.bookingDeadline, nowMs)
     ) ??
-    pool.find((dep) => dep.status === 'open' || dep.status === 'flexible') ??
     pool[0] ??
     null
   );
@@ -405,11 +377,7 @@ function mapTripDbError(
     );
   }
 
-  if (
-    error.code === '42883' ||
-    error.code === 'PGRST202' ||
-    lower.includes('admin_save_trip')
-  ) {
+  if (error.code === '42883' || error.code === 'PGRST202') {
     return new TripServiceError(
       'Fungsi database admin_save_trip belum tersedia di Supabase. Jalankan SQL RPC admin_save_trip terlebih dahulu sebelum menyimpan trip.',
       'rpc_not_found'
@@ -987,10 +955,7 @@ export const tripService = {
 
       if (month) {
         const hasMonthMatch = departures.some(
-          (dep) =>
-            dep.status !== 'cancelled' &&
-            dep.status !== 'closed' &&
-            dep.startDate.startsWith(month)
+          (dep) => dep.status === 'scheduled' && dep.startDate.startsWith(month)
         );
         if (!hasMonthMatch) continue;
       }
@@ -1211,7 +1176,7 @@ export const tripService = {
     return trips.map((trip) => {
       const departures = departuresByTripId.get(trip.id) ?? [];
       const activeDepartures = departures.filter(
-        (d) => d.status !== 'cancelled' && d.status !== 'closed'
+        (d) => d.status === 'scheduled'
       );
 
       const startingPrice =
@@ -1337,7 +1302,7 @@ export const tripService = {
     input: TripSaveInput,
     editingTripId?: string,
     removedOldStoragePaths: string[] = []
-  ): Promise<Trip> {
+  ): Promise<TripSaveResult> {
     const client = requireSupabase();
     const validated = validateTripSaveInput(input);
 
@@ -1370,31 +1335,61 @@ export const tripService = {
       );
     }
 
+    const committedTripId = String(savedTripId);
+
     if (removedOldStoragePaths.length > 0) {
       await this.removeTripStorageFiles(removedOldStoragePaths);
     }
 
-    const { data: fetchedRow, error: fetchError } = await client
-      .from('trips')
-      .select(TRIP_SELECT_COLUMNS)
-      .eq('id', String(savedTripId))
-      .single();
+    try {
+      const { data: fetchedRow, error: fetchError } = await client
+        .from('trips')
+        .select(TRIP_SELECT_COLUMNS)
+        .eq('id', committedTripId)
+        .single();
 
-    if (fetchError || !fetchedRow) {
-      throw mapTripDbError(
-        fetchError ?? { message: 'Trip tersimpan tetapi gagal memuat ulang detailnya.' },
-        'Trip tersimpan tetapi gagal memuat ulang detailnya.'
-      );
-    }
+      if (fetchError || !fetchedRow) {
+        const mapped = mapTripDbError(
+          fetchError ?? {
+            message: 'Trip tersimpan tetapi gagal memuat ulang detailnya.',
+          },
+          'Trip tersimpan tetapi gagal memuat ulang detailnya.'
+        );
+        return {
+          tripId: committedTripId,
+          trip: null,
+          refreshError: mapped.message,
+        };
+      }
 
-    const { trips } = await hydrateTrips([fetchedRow as Record<string, unknown>]);
-    if (!trips[0]) {
-      throw new TripServiceError('Data trip tidak ditemukan setelah disimpan.');
+      const { trips } = await hydrateTrips([fetchedRow as Record<string, unknown>]);
+      if (!trips[0]) {
+        return {
+          tripId: committedTripId,
+          trip: null,
+          refreshError: 'Data trip tidak ditemukan saat memuat ulang detail.',
+        };
+      }
+
+      return {
+        tripId: committedTripId,
+        trip: trips[0],
+        refreshError: null,
+      };
+    } catch (refreshErr) {
+      const message =
+        refreshErr instanceof Error
+          ? refreshErr.message
+          : 'Trip tersimpan tetapi gagal memuat ulang detailnya.';
+      return {
+        tripId: committedTripId,
+        trip: null,
+        refreshError: message,
+      };
     }
-    return trips[0];
   },
 
-  async createTrip(input: TripSaveInput): Promise<Trip> {
+  async createTrip(input: TripSaveInput): Promise<TripSaveResult> {
     return this.saveTrip(input);
   },
 
@@ -1402,7 +1397,7 @@ export const tripService = {
     id: string,
     input: TripSaveInput,
     removedOldStoragePaths: string[] = []
-  ): Promise<Trip> {
+  ): Promise<TripSaveResult> {
     const cleanId = id.trim();
     if (!cleanId) {
       throw new TripServiceError('ID trip tidak valid.', 'validation_error');
@@ -1496,26 +1491,8 @@ export const tripService = {
     }
   },
 
-  // Read-only trip_departures in Sprint 2
   async getTripDepartures(tripId: string): Promise<TripDeparture[]> {
-    const client = requireSupabase();
-    const cleanTripId = tripId.trim();
-    if (!cleanTripId) return [];
-
-    const { data, error } = await client
-      .from('trip_departures')
-      .select(TRIP_DEPARTURE_SELECT_COLUMNS)
-      .eq('trip_id', cleanTripId)
-      .order('start_date', { ascending: true });
-
-    if (error) {
-      throw mapTripDbError(error, 'Gagal memuat daftar jadwal keberangkatan.');
-    }
-
-    if (!Array.isArray(data)) return [];
-    return data.map((row) =>
-      normalizeTripDepartureRow((row ?? {}) as Record<string, unknown>)
-    );
+    return departureService.getDeparturesByTrip(tripId);
   },
 
   // Preview-only methods retained strictly for unmigrated Customer Dashboard preview bookings

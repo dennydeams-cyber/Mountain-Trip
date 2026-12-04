@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Compass, MapPin, Search } from 'lucide-react';
 import { destinationService } from '../../services/destinationService';
@@ -14,12 +14,50 @@ interface TripSearchBarProps {
   compact?: boolean;
 }
 
-const MONTH_OPTIONS = [
-  { value: '', label: 'Semua Tanggal' },
-  { value: '2027-04', label: 'April 2027' },
-  { value: '2027-05', label: 'Mei 2027' },
-  { value: '2027-06', label: 'Juni 2027' },
+const MONTH_NAMES_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
 ];
+
+function formatMonthOptionLabel(yearMonth: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec(yearMonth);
+  if (!match) return yearMonth;
+  const year = Number(match[1]);
+  const monthIndex = Number(match[2]) - 1;
+  const monthName = MONTH_NAMES_ID[monthIndex];
+  return monthName ? `${monthName} ${year}` : yearMonth;
+}
+
+function buildUpcomingMonthOptions(count = 12): Array<{ value: string; label: string }> {
+  const now = new Date();
+  const baseYear = now.getFullYear();
+  const baseMonth = now.getMonth();
+  const options: Array<{ value: string; label: string }> = [
+    { value: '', label: 'Semua Tanggal' },
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const dt = new Date(baseYear, baseMonth + i, 1);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    options.push({
+      value: `${y}-${m}`,
+      label: `${MONTH_NAMES_ID[dt.getMonth()]} ${y}`,
+    });
+  }
+
+  return options;
+}
 
 const SEARCH_TYPE_OPTIONS: Array<{ value: '' | TripType; label: string }> = [
   { value: '', label: 'Semua Jenis Trip' },
@@ -41,6 +79,7 @@ export function TripSearchBar({
   const [destinations, setDestinations] = useState<Destination[]>(
     destinationsProp ?? []
   );
+  const monthOptions = useMemo(() => buildUpcomingMonthOptions(12), []);
 
   useEffect(() => {
     if (destinationsProp !== undefined) {
@@ -129,8 +168,11 @@ export function TripSearchBar({
             onChange={(e) => setMonth(e.target.value)}
             className="h-11 w-full rounded-lg border border-[#172C28]/15 bg-[#F5F3ED] px-3 text-sm text-[#172C28] focus:border-[#172C28] focus:outline-none"
           >
-            {MONTH_OPTIONS.map((opt) => (
-              <option key={opt.label} value={opt.value}>
+            {month && !monthOptions.some((opt) => opt.value === month) && (
+              <option value={month}>{formatMonthOptionLabel(month)}</option>
+            )}
+            {monthOptions.map((opt) => (
+              <option key={opt.value || 'all'} value={opt.value}>
                 {opt.label}
               </option>
             ))}

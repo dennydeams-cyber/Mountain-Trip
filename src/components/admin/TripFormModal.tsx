@@ -30,7 +30,8 @@ interface TripFormModalProps {
   onSave: (
     input: TripSaveInput,
     editingTripId?: string,
-    removedOldStoragePaths?: string[]
+    removedOldStoragePaths?: string[],
+    onCommitted?: (committedTripId: string) => void
   ) => Promise<void>;
 }
 
@@ -128,11 +129,13 @@ export function TripFormModal({
 
   const newlyUploadedPathsRef = useRef<string[]>([]);
   const originalPersistedPathsRef = useRef<string[]>([]);
+  const committedTripIdRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!isOpen) return;
 
     newlyUploadedPathsRef.current = [];
+    committedTripIdRef.current = editingTrip?.id;
 
     if (editingTrip) {
       setTitle(editingTrip.title);
@@ -539,9 +542,19 @@ export function TripFormModal({
       media: preparedMedia,
     };
 
+    const targetTripId = committedTripIdRef.current ?? editingTrip?.id;
+    const markCommitted = (committedTripId: string) => {
+      committedTripIdRef.current = committedTripId;
+      newlyUploadedPathsRef.current = [];
+      originalPersistedPathsRef.current = preparedMedia.map((m) => m.storagePath);
+      setMediaItems((prev) =>
+        prev.map((item) => ({ ...item, isNewlyUploaded: false }))
+      );
+    };
+
     setIsSubmitting(true);
     try {
-      await onSave(input, editingTrip?.id, removedOldStoragePaths);
+      await onSave(input, targetTripId, removedOldStoragePaths, markCommitted);
       newlyUploadedPathsRef.current = [];
       onClose();
     } catch (err) {
